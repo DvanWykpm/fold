@@ -14,6 +14,7 @@ import {
   formatZar,
   getOrgAccounts,
   getOrgTaxCodes,
+  getTodayIsoDate,
   parseZarToCents,
 } from '../accounting/index.ts';
 import {
@@ -114,7 +115,7 @@ export function InvoicesBillsView({
   const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionLifecycleStatus>('ALL');
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [payingDocId, setPayingDocId] = useState<string | null>(null);
-  const [payDate, setPayDate] = useState('2026-03-28');
+  const [payDate, setPayDate] = useState(() => getTodayIsoDate());
   const [payAmountText, setPayAmountText] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -128,8 +129,8 @@ export function InvoicesBillsView({
   const [docType, setDocType] = useState<DocKind>(initialDocKind);
   const [contactName, setContactName] = useState('');
   const [contactVat, setContactVat] = useState('');
-  const [issueDate, setIssueDate] = useState('2026-03-25');
-  const [dueDate, setDueDate] = useState('2026-04-08');
+  const [issueDate, setIssueDate] = useState(() => getTodayIsoDate());
+  const [dueDate, setDueDate] = useState(() => getTodayIsoDate(new Date(Date.now() + 14 * 86_400_000)));
   const [taxBasis, setTaxBasis] = useState<TaxBasis>('INCLUSIVE');
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<DraftLine[]>([
@@ -746,7 +747,7 @@ export function InvoicesBillsView({
                 type="button"
                 onClick={() => {
                   setPayingDocId(row.id);
-                  setPayDate('2026-03-28');
+                  setPayDate(getTodayIsoDate());
                   setPayAmountText((row.openCents / 100).toFixed(2));
                 }}
                 className="font-semibold text-k-ink underline underline-offset-4 hover:opacity-65"
@@ -1283,7 +1284,7 @@ export function InvoicesBillsView({
                       type="button"
                       onClick={() => {
                         setPayingDocId(selectedDoc.id);
-                        setPayDate('2026-03-28');
+                        setPayDate(getTodayIsoDate());
                         setPayAmountText((selectedDoc.openCents / 100).toFixed(2));
                         setSelectedDocId(null);
                       }}
@@ -1462,7 +1463,7 @@ export function InvoicesBillsView({
                 organisationId,
                 actorUserId,
                 invoiceId: row.id,
-                issueDate: '2026-03-28',
+                issueDate: getTodayIsoDate(),
               });
               return {
                 next: res.state,

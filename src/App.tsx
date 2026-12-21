@@ -7,7 +7,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Toaster, toast } from 'sonner';
 import type { PlatformState } from './domain/entities.ts';
-import { computeDashboardMetrics, computeTrialBalance, formatZar } from './accounting/index.ts';
+import {
+  computeDashboardMetrics,
+  computeTrialBalance,
+  formatZar,
+  getTodayIsoDate,
+} from './accounting/index.ts';
 import { loadPlatformState, resetPlatformState, savePlatformState } from './lib/storage.ts';
 import { switchActiveOrganisation } from './infrastructure/index.ts';
 import type { AppRoute, QuickCreateAction } from './types/navigation.ts';
@@ -227,7 +232,7 @@ export default function App() {
 
   const notifications = useMemo<NotificationItem[]>(() => {
     const items: NotificationItem[] = [];
-    const todayIso = '2026-03-28';
+    const todayIso = getTodayIsoDate();
 
     const tb = computeTrialBalance(state, activeOrgId);
     if (!tb.isBalanced) {

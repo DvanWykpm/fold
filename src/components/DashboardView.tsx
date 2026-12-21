@@ -33,6 +33,7 @@ import {
   formatZaDate,
   formatZar,
   getOrgAccounts,
+  getTodayIsoDate,
 } from '../accounting/index.ts';
 import type { AppRoute, QuickCreateAction } from '../types/navigation.ts';
 import type { ThemeMode } from '../types/theme.ts';
@@ -150,7 +151,7 @@ export function DashboardView({
     }));
   }, [state, organisationId, range]);
 
-  const todayIso = '2026-03-28';
+  const todayIso = getTodayIsoDate();
 
   const orgInvoices = useMemo(
     () => state.invoices.filter((i) => i.organisationId === organisationId && i.kind === 'INVOICE'),

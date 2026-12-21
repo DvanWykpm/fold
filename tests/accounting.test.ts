@@ -12,6 +12,7 @@ import {
   computeProfitAndLoss,
   computeTaxSummary,
   computeTrialBalance,
+  escapeCsvCell,
   formatZaDate,
   formatZar,
   multiplyQuantityCents,
@@ -592,6 +593,373 @@ test('14. Direct expenses and bank matching emit traceable append-only AuditLog 
   assert.ok(logs.some((l) => l.action === 'EXPENSE_POSTED'));
   assert.ok(logs.some((l) => l.action === 'BANK_TXN_MATCHED'));
   assert.equal(computeBalanceSheet(matched.state, APEX_ORG_ID).isBalanced, true);
+});
+
+test('15. Duplicate allocations to the same invoice validate cumulatively and sum cleanly', () => {
+  const seed = createInitialSeed();
+  const inv = createInvoice(seed, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    customerName: 'Split Alloc Practice',
+    issueDate: '2026-03-19',
+    dueDate: '2026-04-02',
+    taxBasis: 'INCLUSIVE',
+    initialStatus: 'POSTED',
+    lines: [
+      {
+        description: 'Retainer',
+        accountCode: '4000',
+        quantity: 1,
+        unitPriceCents: 100000,
+        taxCodeId: `${APEX_ORG_ID}:tax-vat15`,
+      },
+    ],
+  });
+
+  // Two allocations that individually fit but cumulatively exceed R 1,000.00 must fail
+  assert.throws(
+    () =>
+      recordPayment(inv.state, {
+        organisationId: APEX_ORG_ID,
+        actorUserId: APEX_USER_ID,
+        direction: 'INBOUND',
+        date: '2026-03-22',
+        allocations: [
+          { targetType: 'INVOICE', targetId: inv.invoice.id, amountCents: 60000 },
+          { targetType: 'INVOICE', targetId: inv.invoice.id, amountCents: 60000 },
+        ],
+      }),
+    (err: unknown) => err instanceof DomainError && err.code === 'OVERPAYMENT',
+  );
+
+  // Two valid split allocations summing to R 1,000.00 must mark invoice PAID and match GL
+  const pay = recordPayment(inv.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    direction: 'INBOUND',
+    date: '2026-03-22',
+    allocations: [
+      { targetType: 'INVOICE', targetId: inv.invoice.id, amountCents: 40000 },
+      { targetType: 'INVOICE', targetId: inv.invoice.id, amountCents: 60000 },
+    ],
+  });
+
+  const updated = pay.state.invoices.find((i) => i.id === inv.invoice.id)!;
+  assert.equal(updated.amountPaidCents, 100000);
+  assert.equal(updated.status, 'PAID');
+  assert.equal(computeDashboardMetrics(pay.state, APEX_ORG_ID).accountsReceivableCents, 0);
+});
+
+test('16. VAT summary reduces original output/input totals on credit notes and reversals', () => {
+  const seed = createInitialSeed();
+  const baseTax = computeTaxSummary(seed, APEX_ORG_ID);
+
+  // Invoice R 2,300 incl (R 300 output VAT) + full credit note should leave output AND input unchanged
+  const inv = createInvoice(seed, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    customerName: 'VAT Netting Test',
+    issueDate: '2026-03-20',
+    dueDate: '2026-04-03',
+    taxBasis: 'INCLUSIVE',
+    initialStatus: 'POSTED',
+    lines: [
+      {
+        description: 'Service',
+        accountCode: '4000',
+        quantity: 1,
+        unitPriceCents: 230000,
+        taxCodeId: `${APEX_ORG_ID}:tax-vat15`,
+      },
+    ],
+  });
+  const afterCn = issueCreditNoteForInvoice(inv.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    invoiceId: inv.invoice.id,
+    issueDate: '2026-03-21',
+  });
+  const taxAfterCn = computeTaxSummary(afterCn.state, APEX_ORG_ID);
+  assert.equal(taxAfterCn.totalOutputTaxCents, baseTax.totalOutputTaxCents);
+  assert.equal(taxAfterCn.totalInputTaxCents, baseTax.totalInputTaxCents);
+  assert.equal(taxAfterCn.netTaxPayableCents, baseTax.netTaxPayableCents);
+
+  // Reversing a posted bill reduces input VAT instead of inflating output VAT
+  const bill = createBill(seed, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    supplierName: 'VAT Bill Test',
+    issueDate: '2026-03-20',
+    dueDate: '2026-04-03',
+    taxBasis: 'INCLUSIVE',
+    initialStatus: 'POSTED',
+    lines: [
+      {
+        description: 'Tooling',
+        accountCode: '5000',
+        quantity: 1,
+        unitPriceCents: 115000,
+        taxCodeId: `${APEX_ORG_ID}:tax-vat15`,
+      },
+    ],
+  });
+  const revBill = reverseJournalWithAudit(bill.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    journalId: bill.journal!.id,
+    date: '2026-03-21',
+  });
+  const taxAfterBillRev = computeTaxSummary(revBill.state, APEX_ORG_ID);
+  assert.equal(taxAfterBillRev.totalOutputTaxCents, baseTax.totalOutputTaxCents);
+  assert.equal(taxAfterBillRev.totalInputTaxCents, baseTax.totalInputTaxCents);
+  assert.equal(taxAfterBillRev.netTaxPayableCents, baseTax.netTaxPayableCents);
+});
+
+test('17. Bank CSV import IDs stay unique across bank accounts and punctuation-differing externalIds', () => {
+  const seed = createInitialSeed();
+  const withSecondBank = {
+    ...seed,
+    bankAccounts: [
+      ...seed.bankAccounts,
+      {
+        id: `${APEX_ORG_ID}:bnk-savings`,
+        organisationId: APEX_ORG_ID,
+        code: 'FNB-SAV',
+        name: 'FNB Business Savings',
+        bankName: 'First National Bank',
+        accountNumberMasked: '•••• 9912',
+        ledgerAccountCode: '1000',
+        currency: 'ZAR' as const,
+        active: true,
+        createdAt: '2026-03-01T08:00:00.000Z',
+      },
+    ],
+  };
+
+  const imp1 = importBankCsv(withSecondBank, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    bankAccountId: `${APEX_ORG_ID}:bnk-main`,
+    csvText: `date,description,amount,external_id\n2026-03-24,Row A,100.00,TXN/01\n2026-03-24,Row B,200.00,TXN.01`,
+  });
+  const imp2 = importBankCsv(imp1.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    bankAccountId: `${APEX_ORG_ID}:bnk-savings`,
+    csvText: `date,description,amount,external_id\n2026-03-24,Row C,300.00,TXN/01`,
+  });
+
+  const ids = imp2.state.bankTransactions.map((t) => t.id);
+  assert.equal(imp1.imported.length, 2);
+  assert.equal(imp2.imported.length, 1);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test('18. Reversing journals syncs linked invoices, bills, expenses, payments, and bank transactions', () => {
+  const seed = createInitialSeed();
+  const inv = createInvoice(seed, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    customerName: 'Reversal Sync Co',
+    issueDate: '2026-03-20',
+    dueDate: '2026-04-03',
+    taxBasis: 'INCLUSIVE',
+    initialStatus: 'POSTED',
+    lines: [
+      {
+        description: 'Retainer',
+        accountCode: '4000',
+        quantity: 1,
+        unitPriceCents: 115000,
+        taxCodeId: `${APEX_ORG_ID}:tax-vat15`,
+      },
+    ],
+  });
+  const bnk = importBankCsv(inv.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    csvText: `date,description,amount,external_id\n2026-03-22,EFT Reversal Sync,1150.00,FNB-REV-001`,
+  });
+  const matched = matchBankTransactionToDocument(bnk.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    bankTransactionId: bnk.imported[0].id,
+    targetType: 'INVOICE',
+    targetId: inv.invoice.id,
+  });
+
+  // Cannot reverse invoice while payment is still active
+  assert.throws(
+    () =>
+      reverseJournalWithAudit(matched.state, {
+        organisationId: APEX_ORG_ID,
+        actorUserId: APEX_USER_ID,
+        journalId: inv.journal!.id,
+      }),
+    (err: unknown) => err instanceof DomainError && err.code === 'DOCUMENT_HAS_SETTLEMENTS',
+  );
+
+  // Reverse the payment journal -> invoice returns to POSTED and bank row returns to UNRECONCILED
+  const revPay = reverseJournalWithAudit(matched.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    journalId: matched.journal.id,
+  });
+  const invAfterPayRev = revPay.state.invoices.find((i) => i.id === inv.invoice.id)!;
+  const txnAfterPayRev = revPay.state.bankTransactions.find((t) => t.id === bnk.imported[0].id)!;
+  assert.equal(invAfterPayRev.status, 'POSTED');
+  assert.equal(invAfterPayRev.amountPaidCents, 0);
+  assert.equal(txnAfterPayRev.status, 'UNRECONCILED');
+  assert.equal(txnAfterPayRev.matchedJournalId, undefined);
+
+  // Now reversing the invoice journal marks the invoice REVERSED
+  const revInv = reverseJournalWithAudit(revPay.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    journalId: inv.journal!.id,
+  });
+  assert.equal(revInv.state.invoices.find((i) => i.id === inv.invoice.id)!.status, 'REVERSED');
+  assert.equal(computeBalanceSheet(revInv.state, APEX_ORG_ID).isBalanced, true);
+});
+
+test('19. Credit note posting re-validates remaining balance, splits multi-line invoices, and blocks duplicate numbers', () => {
+  const seed = createInitialSeed();
+
+  // Duplicate custom number rejected
+  assert.throws(
+    () =>
+      createInvoice(seed, {
+        organisationId: APEX_ORG_ID,
+        actorUserId: APEX_USER_ID,
+        customerName: 'Dup Check',
+        number: 'INV-2026-001',
+        issueDate: '2026-03-20',
+        dueDate: '2026-04-03',
+        taxBasis: 'INCLUSIVE',
+        lines: [
+          {
+            description: 'Dup',
+            accountCode: '4000',
+            quantity: 1,
+            unitPriceCents: 10000,
+            taxCodeId: `${APEX_ORG_ID}:tax-vat15`,
+          },
+        ],
+      }),
+    (err: unknown) => err instanceof DomainError && err.code === 'DUPLICATE_DOCUMENT_NUMBER',
+  );
+
+  // Multi-line invoice with mixed revenue accounts & tax codes
+  const inv = createInvoice(seed, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    customerName: 'Multi-Line Client',
+    issueDate: '2026-03-20',
+    dueDate: '2026-04-03',
+    taxBasis: 'EXCLUSIVE',
+    initialStatus: 'POSTED',
+    lines: [
+      {
+        description: 'Retainer (VAT 15%)',
+        accountCode: '4000',
+        quantity: 1,
+        unitPriceCents: 100000,
+        taxCodeId: `${APEX_ORG_ID}:tax-vat15`,
+      },
+      {
+        description: 'Exempt fee',
+        accountCode: '4100',
+        quantity: 1,
+        unitPriceCents: 100000,
+        taxCodeId: `${APEX_ORG_ID}:tax-exempt`,
+      },
+    ],
+  });
+
+  // Two draft credit notes for the full invoice total
+  const cn1 = issueCreditNoteForInvoice(inv.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    invoiceId: inv.invoice.id,
+    issueDate: '2026-03-21',
+    postImmediately: false,
+  });
+  assert.equal(cn1.creditNote.lines.length, 2);
+  assert.equal(cn1.creditNote.lines[0].accountCode, '4000');
+  assert.equal(cn1.creditNote.lines[1].accountCode, '4100');
+
+  const cn2 = issueCreditNoteForInvoice(cn1.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    invoiceId: inv.invoice.id,
+    issueDate: '2026-03-21',
+    postImmediately: false,
+  });
+
+  const posted1 = postInvoiceToLedger(cn2.state, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    invoiceId: cn1.creditNote.id,
+  });
+  assert.throws(
+    () =>
+      postInvoiceToLedger(posted1.state, {
+        organisationId: APEX_ORG_ID,
+        actorUserId: APEX_USER_ID,
+        invoiceId: cn2.creditNote.id,
+      }),
+    (err: unknown) => err instanceof DomainError && err.code === 'CREDIT_EXCEEDS_INVOICE',
+  );
+});
+
+test('20. Dashboard cashCents aggregates all CASH accounts to match Cash Flow Statement', () => {
+  const seed = createInitialSeed();
+  const withSecondCash = {
+    ...seed,
+    accounts: [
+      ...seed.accounts,
+      {
+        id: `${APEX_ORG_ID}:acc-1010`,
+        organisationId: APEX_ORG_ID,
+        code: '1010',
+        name: 'Bank — Savings Call Account',
+        type: 'ASSET' as const,
+        normalBalance: 'DEBIT' as const,
+        category: 'Current Asset',
+        cashFlowCategory: 'CASH' as const,
+        isSystem: false,
+        active: true,
+        createdAt: '2026-03-01T08:00:00.000Z',
+      },
+    ],
+  };
+
+  const deposited = postJournal(withSecondCash, {
+    organisationId: APEX_ORG_ID,
+    actorUserId: APEX_USER_ID,
+    date: '2026-03-25',
+    memo: 'Additional owner capital into savings',
+    sourceType: 'CAPITAL',
+    entries: [
+      { accountCode: '1010', description: 'Savings deposit', debitCents: 500000, creditCents: 0 },
+      { accountCode: '3000', description: 'Owner equity', debitCents: 0, creditCents: 500000 },
+    ],
+  });
+
+  const metrics = computeDashboardMetrics(deposited.state, APEX_ORG_ID);
+  const cf = computeCashFlowStatement(deposited.state, APEX_ORG_ID);
+  assert.equal(metrics.cashCents, cf.closingCashCents);
+  assert.equal(metrics.cashCents, 13375000);
+});
+
+test('21. CSV formula neutralization and BigInt parseZarToCents bounds', () => {
+  assert.equal(escapeCsvCell('=cmd|"/c calc"!A0'), `"'=cmd|""/c calc""!A0"`);
+  assert.equal(escapeCsvCell('+1+1'), `'+1+1`);
+  assert.equal(escapeCsvCell('-SUM(A1:A2)'), `'-SUM(A1:A2)`);
+  assert.equal(escapeCsvCell('@IMPORTXML()'), `'@IMPORTXML()`);
+  assert.equal(escapeCsvCell('-1150.00'), '-1150.00');
+  assert.equal(escapeCsvCell(-1150), '-1150');
+  assert.equal(parseZarToCents('9999999999999999999999.99'), null);
 });
 
 /* Local helpers */

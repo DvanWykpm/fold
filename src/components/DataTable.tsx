@@ -10,6 +10,7 @@ import {
   Search,
 } from 'lucide-react';
 import { downloadTextFile } from '../lib/storage.ts';
+import { escapeCsvCell } from '../accounting/money.ts';
 
 export interface DataTableColumn<T> {
   id: string;
@@ -42,12 +43,6 @@ interface DataTableProps<T extends { id: string }> {
   exportFilename?: string;
   onRowClick?: (row: T) => void;
   toolbarExtra?: React.ReactNode;
-}
-
-function escapeCsvCell(value: string | number): string {
-  const s = String(value);
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
 }
 
 export function DataTable<T extends { id: string }>({

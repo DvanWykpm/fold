@@ -174,8 +174,16 @@ export function importBankCsv(
       continue;
     }
     existingKeys.add(key);
+    // Deterministic FNV-1a 32-bit hash prevents collisions between punctuation-differing externalIds
+    let hash = 2166136261;
+    for (let i = 0; i < key.length; i++) {
+      hash ^= key.charCodeAt(i);
+      hash = Math.imul(hash, 16777619);
+    }
+    const shortHash = (hash >>> 0).toString(36);
+    const slug = key.replace(/[^a-z0-9-_]/g, '');
     imported.push({
-      id: `${params.organisationId}:bnk-${key.replace(/[^a-z0-9-_]/g, '')}`,
+      id: `${bankAccount.id}:bnk-${slug}-${shortHash}`,
       organisationId: params.organisationId,
       bankAccountId: bankAccount.id,
       externalId: row.externalId.trim(),

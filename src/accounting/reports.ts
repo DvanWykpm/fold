@@ -13,6 +13,7 @@ import type {
   PlatformState,
   TaxCode,
 } from '../domain/entities.ts';
+import { escapeCsvCell } from './money.ts';
 import { getOrgAccounts } from './posting.ts';
 
 export interface AccountBalanceRow {
@@ -387,19 +388,43 @@ export function computeTaxSummary(
     buckets.set(tc.id, { output: 0, input: 0 });
   }
 
+  const journalById = new Map(state.journals.map((j) => [j.id, j]));
+
   for (const journal of state.journals) {
     if (journal.organisationId !== organisationId) continue;
     if (journal.status === 'DRAFT') continue;
     if (fromDate && journal.date < fromDate) continue;
     if (toDate && journal.date > toDate) continue;
 
+    // Resolve the tax direction so credit notes and reversals reduce their original
+    // side (output vs input) instead of inflating both gross totals.
+    const effectiveSource =
+      journal.sourceType === 'REVERSAL' && journal.reversesJournalId
+        ? journalById.get(journal.reversesJournalId)?.sourceType
+        : journal.sourceType;
+    const isOutputDirection =
+      effectiveSource === 'CREDIT_NOTE' ||
+      (journal.sourceType === 'REVERSAL' &&
+        (effectiveSource === 'INVOICE' || effectiveSource === 'BANK_RECEIPT'));
+    const isInputReversal =
+      journal.sourceType === 'REVERSAL' &&
+      (effectiveSource === 'BILL' ||
+        effectiveSource === 'EXPENSE' ||
+        effectiveSource === 'BANK_EXPENSE');
+
     for (const entry of journal.entries) {
       if (!controlCodes.has(entry.accountCode)) continue;
       if (!entry.taxCodeId) continue;
       const bucket = buckets.get(entry.taxCodeId);
       if (!bucket) continue;
-      bucket.output += entry.creditCents;
-      bucket.input += entry.debitCents;
+      if (isOutputDirection) {
+        bucket.output += entry.creditCents - entry.debitCents;
+      } else if (isInputReversal) {
+        bucket.input += entry.debitCents - entry.creditCents;
+      } else {
+        bucket.output += entry.creditCents;
+        bucket.input += entry.debitCents;
+      }
     }
   }
 
@@ -451,6 +476,9 @@ export function computeDashboardMetrics(
 ): DashboardMetrics {
   const agg = aggregateAccountBalances(state, organisationId);
   const byCode = new Map(agg.map((r) => [r.account.code, r.signedBalanceCents]));
+  const cashCents = agg
+    .filter((r) => r.account.cashFlowCategory === 'CASH')
+    .reduce((sum, r) => sum + r.signedBalanceCents, 0);
   const pnl = computeProfitAndLoss(state, organisationId);
   const bs = computeBalanceSheet(state, organisationId);
   const cf = computeCashFlowStatement(state, organisationId);
@@ -459,7 +487,7 @@ export function computeDashboardMetrics(
   const orgBills = state.bills.filter((b) => b.organisationId === organisationId);
 
   return {
-    cashCents: byCode.get('1000') ?? 0,
+    cashCents,
     accountsReceivableCents: byCode.get('1200') ?? 0,
     accountsPayableCents: byCode.get('2000') ?? 0,
     vatControlCents: byCode.get('2200') ?? 0,
@@ -486,10 +514,7 @@ export function computeDashboardMetrics(
 
 /* CSV Serialization Helpers */
 function escapeCsv(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
+  return escapeCsvCell(value);
 }
 
 export function trialBalanceToCsv(report: TrialBalanceReport): string {
