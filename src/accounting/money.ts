@@ -60,17 +60,20 @@ export function parseZarToCents(input: string): Cents | null {
   const match = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec(cleaned);
   if (!match) return null;
 
-  const sign = match[1] === '-' ? -1 : 1;
+  const sign = match[1] === '-' ? -1n : 1n;
   const wholePart = match[2];
   const fracRaw = match[3] ?? '';
   const fracTwo = fracRaw.slice(0, 2).padEnd(2, '0');
   const thirdDigit = fracRaw.length > 2 ? Number(fracRaw[2]) : 0;
 
-  let cents = Number(wholePart) * 100 + Number(fracTwo);
-  if (thirdDigit >= 5) cents += 1;
+  let centsBig = BigInt(wholePart) * 100n + BigInt(fracTwo);
+  if (thirdDigit >= 5) centsBig += 1n;
 
-  if (!Number.isSafeInteger(cents)) return null;
-  return cents === 0 ? 0 : sign * cents;
+  const signedBig = centsBig === 0n ? 0n : sign * centsBig;
+  if (signedBig > BigInt(Number.MAX_SAFE_INTEGER) || signedBig < BigInt(Number.MIN_SAFE_INTEGER)) {
+    return null;
+  }
+  return Number(signedBig);
 }
 
 /**
@@ -131,4 +134,39 @@ export function formatZaDate(isoDate: IsoDate): string {
   if (!isValidIsoDate(isoDate)) return isoDate;
   const [y, m, d] = isoDate.split('-').map(Number);
   return `${String(d).padStart(2, '0')} ${SHORT_MONTHS[m - 1]} ${y}`;
+}
+
+/**
+ * Returns today's calendar date as YYYY-MM-DD in local time.
+ */
+export function getTodayIsoDate(now = new Date()): IsoDate {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Escapes a CSV cell and neutralizes spreadsheet formula injection for untrusted strings.
+ * Plain signed numeric strings (e.g. "-1150.00") and JS numbers are preserved as numbers.
+ */
+export function escapeCsvCell(value: string | number): string {
+  let s = String(value);
+  if (typeof value === 'string' && s.length > 0) {
+    const first = s[0];
+    const isFormulaPrefix =
+      first === '=' ||
+      first === '+' ||
+      first === '@' ||
+      first === '\t' ||
+      first === '\r' ||
+      (first === '-' && !/^-[\d.,\s]+$/.test(s));
+    if (isFormulaPrefix) {
+      s = `'${s}`;
+    }
+  }
+  if (/[",\n\r]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
 }

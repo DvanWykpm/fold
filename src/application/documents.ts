@@ -160,6 +160,16 @@ export function createInvoice(
   const prefix = kind === 'INVOICE' ? 'INV' : 'CN';
   const number = input.number?.trim() || `${prefix}-${year}-${String(seq).padStart(3, '0')}`;
   const invoiceId = `${input.organisationId}:${number.toLowerCase()}`;
+  if (
+    workingState.invoices.some(
+      (inv) => inv.organisationId === input.organisationId && inv.id === invoiceId,
+    )
+  ) {
+    throw new DomainError(
+      'DUPLICATE_DOCUMENT_NUMBER',
+      `Document number "${number}" already exists in this organisation.`,
+    );
+  }
 
   let subtotalCents = 0;
   let taxTotalCents = 0;
@@ -438,6 +448,27 @@ export function postInvoiceToLedger(
   });
 
   const isCreditNote = existing.kind === 'CREDIT_NOTE';
+  if (isCreditNote && existing.relatedInvoiceId) {
+    const related = state.invoices.find(
+      (i) => i.id === existing.relatedInvoiceId && i.organisationId === params.organisationId,
+    );
+    if (!related) {
+      throw new DomainError('INVOICE_NOT_FOUND', 'Related invoice not found.');
+    }
+    if (!['POSTED', 'PARTIALLY_PAID', 'PAID'].includes(related.status)) {
+      throw new DomainError(
+        'INVOICE_NOT_POSTED',
+        `Cannot post credit note ${existing.number} against ${related.number} in status ${related.status}.`,
+      );
+    }
+    const remainingCreditable = related.totalCents - related.creditedCents;
+    if (totalCents > remainingCreditable) {
+      throw new DomainError(
+        'CREDIT_EXCEEDS_INVOICE',
+        `Credit note ${existing.number} exceeds remaining creditable amount on ${related.number}.`,
+      );
+    }
+  }
   const entries: JournalEntryDraft[] = [];
 
   if (!isCreditNote) {
@@ -597,7 +628,49 @@ export function issueCreditNoteForInvoice(
     );
   }
 
-  const firstLine = original.lines[0];
+  const creditLines: DocumentLineInput[] = [];
+  const originalGrossTotal = original.lines.reduce((sum, l) => sum + l.grossCents, 0);
+  if (original.lines.length === 1 || originalGrossTotal <= 0) {
+    const firstLine = original.lines[0];
+    creditLines.push({
+      description: params.description?.trim() || `Credit note for ${original.number}`,
+      accountCode: firstLine.accountCode,
+      quantity: 1,
+      unitPriceCents: targetGross,
+      taxCodeId: firstLine.taxCodeId,
+    });
+  } else {
+    let remaining = targetGross;
+    for (let i = 0; i < original.lines.length; i++) {
+      const line = original.lines[i];
+      const isLast = i === original.lines.length - 1;
+      const share = isLast
+        ? remaining
+        : Number(
+            (BigInt(targetGross) * BigInt(line.grossCents) + BigInt(originalGrossTotal) / 2n) /
+              BigInt(originalGrossTotal),
+          );
+      remaining -= share;
+      if (share <= 0) continue;
+      creditLines.push({
+        description: params.description?.trim()
+          ? `${params.description.trim()} — ${line.description}`
+          : `Credit: ${line.description} (${original.number})`,
+        accountCode: line.accountCode,
+        quantity: 1,
+        unitPriceCents: share,
+        taxCodeId: line.taxCodeId,
+      });
+    }
+    if (remaining !== 0 && creditLines.length > 0) {
+      const last = creditLines[creditLines.length - 1];
+      creditLines[creditLines.length - 1] = {
+        ...last,
+        unitPriceCents: last.unitPriceCents + remaining,
+      };
+    }
+  }
+
   const res = createInvoice(state, {
     organisationId: params.organisationId,
     actorUserId: params.actorUserId,
@@ -611,15 +684,7 @@ export function issueCreditNoteForInvoice(
     initialStatus: params.postImmediately === false ? 'DRAFT' : 'POSTED',
     idempotencyKey: params.idempotencyKey,
     timestamp: params.timestamp,
-    lines: [
-      {
-        description: params.description?.trim() || `Credit note for ${original.number}`,
-        accountCode: firstLine.accountCode,
-        quantity: 1,
-        unitPriceCents: targetGross,
-        taxCodeId: firstLine.taxCodeId,
-      },
-    ],
+    lines: creditLines,
   });
 
   return { state: res.state, creditNote: res.invoice, journal: res.journal };
@@ -707,6 +772,16 @@ export function createBill(
   const year = input.issueDate.slice(0, 4);
   const number = input.number?.trim() || `BILL-${year}-${String(seq).padStart(3, '0')}`;
   const billId = `${input.organisationId}:${number.toLowerCase()}`;
+  if (
+    workingState.bills.some(
+      (b) => b.organisationId === input.organisationId && b.id === billId,
+    )
+  ) {
+    throw new DomainError(
+      'DUPLICATE_DOCUMENT_NUMBER',
+      `Document number "${number}" already exists in this organisation.`,
+    );
+  }
 
   let subtotalCents = 0;
   let taxTotalCents = 0;
@@ -1176,7 +1251,7 @@ export function recordDirectExpense(
   return { state: next, expense, journal: posted.journal, deduplicated: posted.deduplicated };
 }
 
-/* Reversal wrapper with AuditLog */
+/* Reversal wrapper with AuditLog & subledger synchronization */
 export function reverseJournalWithAudit(
   state: PlatformState,
   params: {
@@ -1189,11 +1264,173 @@ export function reverseJournalWithAudit(
     timestamp?: string;
   },
 ): { state: PlatformState; reversal: Journal; deduplicated: boolean } {
+  const original = state.journals.find(
+    (j) => j.organisationId === params.organisationId && j.id === params.journalId,
+  );
+
+  // Prevent reversing an invoice/bill journal while active payments or credits are still applied
+  if (original && original.status === 'POSTED') {
+    if (original.sourceType === 'INVOICE') {
+      const inv = state.invoices.find(
+        (i) => i.organisationId === params.organisationId && i.journalId === original.id,
+      );
+      if (inv && (inv.amountPaidCents > 0 || inv.creditedCents > 0)) {
+        throw new DomainError(
+          'DOCUMENT_HAS_SETTLEMENTS',
+          `Reverse payments or credit notes on ${inv.number} before reversing its posting journal.`,
+        );
+      }
+    }
+    if (original.sourceType === 'BILL') {
+      const bill = state.bills.find(
+        (b) => b.organisationId === params.organisationId && b.journalId === original.id,
+      );
+      if (bill && (bill.amountPaidCents > 0 || bill.creditedCents > 0)) {
+        throw new DomainError(
+          'DOCUMENT_HAS_SETTLEMENTS',
+          `Reverse payments or credits on ${bill.number} before reversing its posting journal.`,
+        );
+      }
+    }
+  }
+
   const res = reverseJournal(state, params);
   if (res.deduplicated) return res;
 
-  const original = state.journals.find((j) => j.id === params.journalId);
-  const next = appendAuditLog(res.state, {
+  const ts = params.timestamp ?? new Date().toISOString();
+  let syncedInvoices = res.state.invoices;
+  let syncedBills = res.state.bills;
+  let syncedExpenses = res.state.expenses;
+  let syncedBankTxns = res.state.bankTransactions;
+
+  if (original) {
+    if (original.sourceType === 'INVOICE' || original.sourceType === 'CREDIT_NOTE') {
+      const targetDoc = syncedInvoices.find(
+        (i) => i.organisationId === params.organisationId && i.journalId === original.id,
+      );
+      if (targetDoc) {
+        syncedInvoices = syncedInvoices.map((inv) => {
+          if (inv.id === targetDoc.id) {
+            return { ...inv, status: 'REVERSED' as const, updatedAt: ts };
+          }
+          if (
+            targetDoc.kind === 'CREDIT_NOTE' &&
+            targetDoc.relatedInvoiceId &&
+            inv.id === targetDoc.relatedInvoiceId
+          ) {
+            const nextCredited = Math.max(0, inv.creditedCents - targetDoc.totalCents);
+            const open = inv.totalCents - inv.amountPaidCents - nextCredited;
+            const nextStatus: TransactionLifecycleStatus =
+              open <= 0 ? 'PAID' : inv.amountPaidCents > 0 || nextCredited > 0 ? 'PARTIALLY_PAID' : 'POSTED';
+            return {
+              ...inv,
+              creditedCents: nextCredited,
+              status: nextStatus,
+              paidAt: open <= 0 ? inv.paidAt : undefined,
+              updatedAt: ts,
+            };
+          }
+          return inv;
+        });
+      }
+    } else if (original.sourceType === 'BILL') {
+      syncedBills = syncedBills.map((b) =>
+        b.organisationId === params.organisationId && b.journalId === original.id
+          ? { ...b, status: 'REVERSED' as const, updatedAt: ts }
+          : b,
+      );
+    } else if (original.sourceType === 'EXPENSE') {
+      syncedExpenses = syncedExpenses.map((e) =>
+        e.organisationId === params.organisationId && e.journalId === original.id
+          ? { ...e, status: 'REVERSED' as const }
+          : e,
+      );
+    } else if (original.sourceType === 'PAYMENT') {
+      const payment = res.state.payments.find(
+        (p) => p.organisationId === params.organisationId && p.journalId === original.id,
+      );
+      if (payment) {
+        const invRollbacks = new Map<string, number>();
+        const billRollbacks = new Map<string, number>();
+        for (const alloc of payment.allocations) {
+          if (alloc.targetType === 'INVOICE') {
+            invRollbacks.set(alloc.targetId, (invRollbacks.get(alloc.targetId) ?? 0) + alloc.amountCents);
+          } else {
+            billRollbacks.set(alloc.targetId, (billRollbacks.get(alloc.targetId) ?? 0) + alloc.amountCents);
+          }
+        }
+        syncedInvoices = syncedInvoices.map((inv) => {
+          const roll = invRollbacks.get(inv.id);
+          if (!roll) return inv;
+          const nextPaid = Math.max(0, inv.amountPaidCents - roll);
+          const open = inv.totalCents - nextPaid - inv.creditedCents;
+          const nextStatus: TransactionLifecycleStatus =
+            open <= 0 ? 'PAID' : nextPaid > 0 || inv.creditedCents > 0 ? 'PARTIALLY_PAID' : 'POSTED';
+          return {
+            ...inv,
+            amountPaidCents: nextPaid,
+            status: nextStatus,
+            paidAt: open <= 0 ? inv.paidAt : undefined,
+            updatedAt: ts,
+          };
+        });
+        syncedBills = syncedBills.map((bill) => {
+          const roll = billRollbacks.get(bill.id);
+          if (!roll) return bill;
+          const nextPaid = Math.max(0, bill.amountPaidCents - roll);
+          const open = bill.totalCents - nextPaid - bill.creditedCents;
+          const nextStatus: TransactionLifecycleStatus =
+            open <= 0 ? 'PAID' : nextPaid > 0 || bill.creditedCents > 0 ? 'PARTIALLY_PAID' : 'POSTED';
+          return {
+            ...bill,
+            amountPaidCents: nextPaid,
+            status: nextStatus,
+            paidAt: open <= 0 ? bill.paidAt : undefined,
+            updatedAt: ts,
+          };
+        });
+        if (payment.bankTransactionId) {
+          syncedBankTxns = syncedBankTxns.map((t) =>
+            t.id === payment.bankTransactionId && t.organisationId === params.organisationId
+              ? {
+                  ...t,
+                  status: 'UNRECONCILED' as const,
+                  matchedPaymentId: undefined,
+                  matchedDocumentType: undefined,
+                  matchedDocumentId: undefined,
+                  matchedJournalId: undefined,
+                  reconciledAt: undefined,
+                }
+              : t,
+          );
+        }
+      }
+    } else if (original.sourceType === 'BANK_EXPENSE' || original.sourceType === 'BANK_RECEIPT') {
+      syncedBankTxns = syncedBankTxns.map((t) =>
+        t.organisationId === params.organisationId && t.matchedJournalId === original.id
+          ? {
+              ...t,
+              status: 'UNRECONCILED' as const,
+              matchedPaymentId: undefined,
+              matchedDocumentType: undefined,
+              matchedDocumentId: undefined,
+              matchedJournalId: undefined,
+              reconciledAt: undefined,
+            }
+          : t,
+      );
+    }
+  }
+
+  let next: PlatformState = {
+    ...res.state,
+    invoices: syncedInvoices,
+    bills: syncedBills,
+    expenses: syncedExpenses,
+    bankTransactions: syncedBankTxns,
+  };
+
+  next = appendAuditLog(next, {
     organisationId: params.organisationId,
     actorUserId: params.actorUserId,
     action: 'JOURNAL_REVERSED',

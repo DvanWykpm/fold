@@ -7,6 +7,7 @@ import {
   formatZar,
   getOrgAccounts,
   getOrgTaxCodes,
+  getTodayIsoDate,
   parseZarToCents,
   splitTaxAmount,
 } from '../accounting/index.ts';
@@ -48,7 +49,7 @@ export function ExpensesView({
   );
   const defaultTaxId = taxCodes.find((t) => t.isDefault)?.id ?? taxCodes[0]?.id ?? '';
 
-  const [date, setDate] = useState('2026-03-28');
+  const [date, setDate] = useState(() => getTodayIsoDate());
   const [payeeName, setPayeeName] = useState('');
   const [description, setDescription] = useState('');
   const [accountCode, setAccountCode] = useState('5100');

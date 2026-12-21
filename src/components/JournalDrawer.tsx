@@ -6,6 +6,7 @@ import {
   formatZar,
   getOrgAccountByCode,
   getOrgAccounts,
+  getTodayIsoDate,
   parseZarToCents,
   postJournal,
   validateJournalDraft,
@@ -35,7 +36,7 @@ export function JournalDrawer({
   const journal = state.journals.find(
     (j) => j.id === journalId && j.organisationId === organisationId,
   );
-  const [reverseDate, setReverseDate] = useState(journal?.date ?? '2026-03-31');
+  const [reverseDate, setReverseDate] = useState(() => journal?.date ?? getTodayIsoDate());
   const [reverseMemo, setReverseMemo] = useState('');
   const [showReverseForm, setShowReverseForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -328,7 +329,7 @@ export function ManualJournalModal({
 }: ManualJournalModalProps) {
   const orgAccounts = getOrgAccounts(state, organisationId);
   const org = state.organisations.find((o) => o.id === organisationId);
-  const [date, setDate] = useState('2026-03-28');
+  const [date, setDate] = useState(() => getTodayIsoDate());
   const [memo, setMemo] = useState('');
   const [rows, setRows] = useState<DraftLineRow[]>([
     { key: '1', accountCode: '5200', description: '', debitText: '500.00', creditText: '' },
