@@ -37,6 +37,7 @@ import {
 import type { AppRoute, QuickCreateAction } from '../types/navigation.ts';
 import type { ThemeMode } from '../types/theme.ts';
 import { FOLD_DETENT, foldCardVariants } from '../lib/motion.ts';
+import { SIMULATION_DATE_ISO } from '../lib/simulation.ts';
 import { FoldMascot } from './brand/FoldMascot.tsx';
 import { FinancialFigure, PercentageDelta } from './ui/FinancialFigure.tsx';
 import { StatusText } from './StatusText.tsx';
@@ -150,7 +151,7 @@ export function DashboardView({
     }));
   }, [state, organisationId, range]);
 
-  const todayIso = '2026-03-28';
+  const todayIso = SIMULATION_DATE_ISO;
 
   const orgInvoices = useMemo(
     () => state.invoices.filter((i) => i.organisationId === organisationId && i.kind === 'INVOICE'),
@@ -262,11 +263,33 @@ export function DashboardView({
   ]);
 
   const netChangePositive = cashFlow.netCashChangeCents >= 0;
-  const chartPrimary = theme === 'dark' ? '#527FFF' : '#1C4ED8';
-  const chartSecondary = theme === 'dark' ? '#E3694F' : '#D24A2E';
-  const chartGrid = theme === 'dark' ? '#212633' : '#E4E0D5';
-  const chartTick = theme === 'dark' ? '#848A98' : '#686E7A';
-  const tooltipBg = '#101217';
+  const chartColors = useMemo(() => {
+    if (typeof window === 'undefined') {
+      return {
+        primary: '#1c4ed8',
+        secondary: '#d24a2e',
+        grid: '#e4e0d5',
+        tick: '#595f6b',
+        tooltipBg: '#101217',
+        tooltipInk: '#f4f2ec',
+        tooltipMuted: '#aeb3be',
+      };
+    }
+    const styles = window.getComputedStyle(document.documentElement);
+    const v = (name: string, fallback: string) => styles.getPropertyValue(name).trim() || fallback;
+    return {
+      primary: v('--fold-chart-primary', '#1c4ed8'),
+      secondary: v('--fold-chart-secondary', '#d24a2e'),
+      grid: v('--fold-chart-grid', '#e4e0d5'),
+      tick: v('--fold-ink-muted', '#595f6b'),
+      tooltipBg: v('--fold-chart-tooltip-bg', '#101217'),
+      tooltipInk: v('--fold-chart-tooltip-ink', '#f4f2ec'),
+      tooltipMuted: v('--fold-chart-tooltip-muted', '#aeb3be'),
+    };
+    // Re-read resolved tokens whenever theme toggles
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [theme]);
+  const { primary: chartPrimary, secondary: chartSecondary, grid: chartGrid, tick: chartTick, tooltipBg, tooltipInk, tooltipMuted } = chartColors;
   const openingCash = cashFlow.openingCashCents;
   const cashDeltaPct =
     openingCash > 0 ? (cashFlow.netCashChangeCents / openingCash) * 100 : null;
@@ -301,7 +324,7 @@ export function DashboardView({
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-k-ink-2">
-                <span>Business Overview</span>
+                <h1 className="text-sm font-medium text-k-ink-2">Business Overview</h1>
                 <span className="text-k-ink-muted" aria-hidden="true">·</span>
                 <span className="text-xs text-k-ink-muted">{org.name}</span>
               </div>
@@ -377,7 +400,11 @@ export function DashboardView({
               No bank ledger movements recorded in this period.
             </div>
           ) : (
-            <div className="h-60 w-full">
+            <div
+              className="h-60 w-full"
+              role="img"
+              aria-label={`Cash balance trend chart for ${range.label}. Current cash balance ${formatZar(metrics.cashCents)}.`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={cashSeries} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
                   <defs>
@@ -407,14 +434,14 @@ export function DashboardView({
                       backgroundColor: tooltipBg,
                       border: 'none',
                       borderRadius: '10px',
-                      color: '#F4F2EC',
+                      color: tooltipInk,
                       fontSize: '12px',
                       padding: '8px 12px',
                       fontFamily: 'Geist Mono, IBM Plex Mono, monospace',
                       boxShadow: '0 10px 26px rgba(16,18,23,0.24)',
                     }}
-                    itemStyle={{ color: '#FFFFFF', fontWeight: 600 }}
-                    labelStyle={{ color: '#8F95A3', fontSize: '10px', marginBottom: '2px' }}
+                    itemStyle={{ color: tooltipInk, fontWeight: 600 }}
+                    labelStyle={{ color: tooltipMuted, fontSize: '11px', marginBottom: '2px' }}
                   />
                   <Area
                     type="monotone"
@@ -564,15 +591,22 @@ export function DashboardView({
                 {recentJournals.map((j) => (
                   <tr
                     key={j.id}
+                    tabIndex={0}
                     onClick={() => onSelectJournal(j.id)}
-                    className="hover:bg-k-surface-alt/70 cursor-pointer transition-colors"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onSelectJournal(j.id);
+                      }
+                    }}
+                    className="hover:bg-k-surface-alt/70 focus-visible:bg-k-surface-alt/70 cursor-pointer transition-colors"
                   >
                     <td className="py-3 pr-3 fig-meta text-k-ink-muted whitespace-nowrap">
                       {formatZaDate(j.date)}
                     </td>
                     <td className="py-3 pr-3 max-w-[210px]">
                       <div className="text-[13px] font-medium text-k-ink truncate">{j.memo}</div>
-                      <div className="fig-ref text-[10px] text-k-ink-muted">{j.reference}</div>
+                      <div className="fig-ref text-k-ink-muted">{j.reference}</div>
                     </td>
                     <td className="py-3 px-3 text-right whitespace-nowrap">
                       <FinancialFigure cents={j.totalDebitCents} variant="table" className="font-medium text-k-ink" />
@@ -596,7 +630,14 @@ export function DashboardView({
 
           <div className="my-5 flex items-center justify-center">
             <div className="relative flex h-36 w-36 items-center justify-center">
-              <svg width="144" height="144" viewBox="0 0 128 128" className="-rotate-90">
+              <svg
+                width="144"
+                height="144"
+                viewBox="0 0 128 128"
+                className="-rotate-90"
+                role="img"
+                aria-label={`Account health score ${health.pct} percent: ${health.healthy} healthy, ${health.watch} watch, ${health.action} action required.`}
+              >
                 <circle
                   cx="64"
                   cy="64"
@@ -705,7 +746,11 @@ export function DashboardView({
               No revenue or expense entries posted in this period.
             </div>
           ) : (
-            <div className="h-56 w-full">
+            <div
+              className="h-56 w-full"
+              role="img"
+              aria-label={`Revenue versus expenses bar chart for ${range.label}. Revenue ${formatZar(pnl.totalRevenueCents)}, expenses ${formatZar(pnl.totalExpensesCents)}.`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={revExpSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                   <CartesianGrid stroke={chartGrid} vertical={false} />
@@ -726,7 +771,7 @@ export function DashboardView({
                       backgroundColor: tooltipBg,
                       border: 'none',
                       borderRadius: '10px',
-                      color: '#F4F2EC',
+                      color: tooltipInk,
                       fontSize: '12px',
                       fontFamily: 'Geist Mono, IBM Plex Mono, monospace',
                       boxShadow: '0 10px 26px rgba(16,18,23,0.24)',

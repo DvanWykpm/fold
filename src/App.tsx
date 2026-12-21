@@ -9,6 +9,7 @@ import { Toaster, toast } from 'sonner';
 import type { PlatformState } from './domain/entities.ts';
 import { computeDashboardMetrics, computeTrialBalance, formatZar } from './accounting/index.ts';
 import { loadPlatformState, resetPlatformState, savePlatformState } from './lib/storage.ts';
+import { SIMULATION_DATE_ISO } from './lib/simulation.ts';
 import { switchActiveOrganisation } from './infrastructure/index.ts';
 import type { AppRoute, QuickCreateAction } from './types/navigation.ts';
 import {
@@ -227,7 +228,7 @@ export default function App() {
 
   const notifications = useMemo<NotificationItem[]>(() => {
     const items: NotificationItem[] = [];
-    const todayIso = '2026-03-28';
+    const todayIso = SIMULATION_DATE_ISO;
 
     const tb = computeTrialBalance(state, activeOrgId);
     if (!tb.isBalanced) {
@@ -287,28 +288,37 @@ export default function App() {
     [state, activeOrgId],
   );
 
+  const toaster = (
+    <Toaster
+      position="bottom-right"
+      toastOptions={{
+        style: {
+          background: 'var(--fold-surface)',
+          border: '1px solid var(--fold-border)',
+          borderRadius: '12px',
+          color: 'var(--fold-ink)',
+          fontSize: '12px',
+          fontFamily: 'Instrument Sans, system-ui, sans-serif',
+          boxShadow: 'var(--fold-shadow-panel)',
+        },
+      }}
+    />
+  );
+
   if (activeRoute === 'marketing') {
     return (
       <MotionConfig reducedMotion="user">
-        <Toaster
-          position="bottom-right"
-          toastOptions={{
-            style: {
-              background: 'var(--k-surface)',
-              border: '1px solid var(--k-border)',
-              borderRadius: '12px',
-              color: 'var(--k-ink)',
-              fontSize: '12px',
-              fontFamily: 'Instrument Sans, system-ui, sans-serif',
-              boxShadow: 'var(--k-shadow-panel)',
-            },
-          }}
-        />
-        <MarketingView
-          state={state}
-          organisationId={activeOrgId}
-          onEnterWorkspace={(target = 'overview') => handleNavigate(target)}
-        />
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        {toaster}
+        <div id="main-content" tabIndex={-1} className="outline-none">
+          <MarketingView
+            state={state}
+            organisationId={activeOrgId}
+            onEnterWorkspace={(target = 'overview') => handleNavigate(target)}
+          />
+        </div>
       </MotionConfig>
     );
   }
@@ -316,20 +326,10 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-k-canvas text-k-ink flex">
-        <Toaster
-          position="bottom-right"
-          toastOptions={{
-            style: {
-              background: 'var(--k-surface)',
-              border: '1px solid var(--k-border)',
-              borderRadius: '12px',
-              color: 'var(--k-ink)',
-              fontSize: '12px',
-              fontFamily: 'Instrument Sans, system-ui, sans-serif',
-              boxShadow: 'var(--k-shadow-panel)',
-            },
-          }}
-        />
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
+        {toaster}
 
         <ApplicationSidebar
           activeRoute={activeRoute}
@@ -360,7 +360,11 @@ export default function App() {
             onRequestResetSeed={() => setConfirmResetOpen(true)}
           />
 
-          <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="flex-1 w-full max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 focus:outline-none"
+          >
             {activeRoute === 'overview' && (
               <DashboardView
                 state={state}

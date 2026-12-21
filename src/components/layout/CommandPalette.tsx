@@ -24,6 +24,7 @@ import type { PlatformState } from '../../domain/entities.ts';
 import { formatZar, getOrgAccounts } from '../../accounting/index.ts';
 import { type AppRoute, type QuickCreateAction } from '../../types/navigation.ts';
 import type { ThemeMode } from '../../types/theme.ts';
+import { useFocusTrap } from '../../lib/a11y.ts';
 
 interface CommandItem {
   id: string;
@@ -64,12 +65,14 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(open, dialogRef, { initialFocusRef: inputRef });
 
   useEffect(() => {
     if (open) {
       setQuery('');
       setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 16);
     }
   }, [open]);
 
@@ -100,7 +103,7 @@ export function CommandPalette({
       {
         id: 'act-theme',
         group: 'Workspace',
-        label: theme === 'dark' ? 'Switch to Warm Ivory (Light)' : 'Switch to Midnight Charcoal (Dark)',
+        label: theme === 'dark' ? 'Switch to Warm Chalk (Light)' : 'Switch to Midnight Ink (Dark)',
         sublabel: 'Appearance',
         icon: theme === 'dark' ? Sun : Moon,
         onSelect: onToggleTheme,
@@ -281,6 +284,8 @@ export function CommandPalette({
           }}
         >
           <motion.div
+            ref={dialogRef}
+            tabIndex={-1}
             initial={{ opacity: 0, scale: 0.98, y: -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98, y: -4 }}
@@ -288,31 +293,44 @@ export function CommandPalette({
             className="k-panel-shadow w-full max-w-2xl rounded-2xl border border-k-border bg-k-surface overflow-hidden"
           >
             <div className="flex items-center gap-3 border-b border-k-border-subtle px-5 py-4 bg-k-surface">
-              <Search className="h-4 w-4 text-k-accent-text shrink-0" />
+              <Search className="h-4 w-4 text-k-accent-text shrink-0" aria-hidden="true" />
               <input
                 ref={inputRef}
                 type="text"
+                role="combobox"
+                aria-expanded="true"
+                aria-autocomplete="list"
+                aria-controls="command-palette-listbox"
+                aria-activedescendant={
+                  filtered[activeIndex] ? `cmd-opt-${filtered[activeIndex].id}` : undefined
+                }
+                aria-label="Search commands and records"
                 value={query}
                 onChange={(e) => {
                   setQuery(e.target.value);
                   setActiveIndex(0);
                 }}
                 placeholder="Search commands, accounts, invoices, customers, or journals…"
-                className="w-full bg-transparent text-sm text-k-ink placeholder:text-k-ink-muted focus:outline-none"
+                className="w-full bg-transparent text-sm text-k-ink placeholder:text-k-ink-muted focus:outline-none focus-visible:outline-none"
               />
-              <kbd className="rounded-md border border-k-border bg-k-surface-alt px-1.5 py-0.5 font-mono text-[10px] text-k-ink-muted">
+              <kbd className="rounded-md border border-k-border bg-k-surface-alt px-1.5 py-0.5 font-mono text-[11px] text-k-ink-muted">
                 ESC
               </kbd>
             </div>
 
-            <div className="max-h-[410px] overflow-y-auto p-2">
+            <div
+              id="command-palette-listbox"
+              role="listbox"
+              aria-label="Command results"
+              className="max-h-[410px] overflow-y-auto p-2"
+            >
               {filtered.length === 0 ? (
                 <div className="px-4 py-12 text-center text-xs text-k-ink-muted">
                   No matching records or commands for “{query}”.
                 </div>
               ) : (
                 grouped.map(([group, entries]) => (
-                  <div key={group} className="mb-2 last:mb-0">
+                  <div key={group} role="group" aria-label={group} className="mb-2 last:mb-0">
                     <div className="px-3 py-1.5 text-[11px] font-medium text-k-ink-muted">
                       {group}
                     </div>
@@ -322,7 +340,10 @@ export function CommandPalette({
                       return (
                         <button
                           key={item.id}
+                          id={`cmd-opt-${item.id}`}
                           type="button"
+                          role="option"
+                          aria-selected={selected}
                           onMouseEnter={() => setActiveIndex(flatIndex)}
                           onClick={() => {
                             onClose();
@@ -345,8 +366,8 @@ export function CommandPalette({
                           <span className="flex items-center gap-2 shrink-0">
                             {item.sublabel && (
                               <span
-                                className={`font-mono text-[10px] ${
-                                  selected ? 'text-white/80' : 'text-k-ink-muted'
+                                className={`font-mono text-[11px] ${
+                                  selected ? 'text-white/90' : 'text-k-ink-muted'
                                 }`}
                               >
                                 {item.sublabel}

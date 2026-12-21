@@ -167,6 +167,15 @@ export function importBankCsv(
   const skippedDuplicateIds: string[] = [];
   const ts = params.timestamp ?? new Date().toISOString();
 
+  const shortHash = (input: string): string => {
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < input.length; i += 1) {
+      hash ^= input.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    return (hash >>> 0).toString(16).padStart(8, '0');
+  };
+
   for (const row of rows) {
     const key = row.externalId.trim().toLowerCase();
     if (existingKeys.has(key)) {
@@ -174,8 +183,9 @@ export function importBankCsv(
       continue;
     }
     existingKeys.add(key);
+    const slug = key.replace(/[^a-z0-9-_]/g, '').slice(0, 32) || 'tx';
     imported.push({
-      id: `${params.organisationId}:bnk-${key.replace(/[^a-z0-9-_]/g, '')}`,
+      id: `${params.organisationId}:${bankAccount.id}:bnk-${slug}-${shortHash(key)}`,
       organisationId: params.organisationId,
       bankAccountId: bankAccount.id,
       externalId: row.externalId.trim(),

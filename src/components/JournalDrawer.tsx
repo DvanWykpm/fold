@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { X, Plus, Trash2, ArrowLeftRight } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Journal, PlatformState } from '../domain/entities.ts';
@@ -11,6 +11,8 @@ import {
   validateJournalDraft,
 } from '../accounting/index.ts';
 import { appendAuditLog, getOrgAuditLogs, reverseJournalWithAudit } from '../application/index.ts';
+import { useFocusTrap } from '../lib/a11y.ts';
+import { SIMULATION_DATE_ISO } from '../lib/simulation.ts';
 import { StatusText } from './StatusText.tsx';
 
 interface JournalDrawerProps {
@@ -39,6 +41,10 @@ export function JournalDrawer({
   const [reverseMemo, setReverseMemo] = useState('');
   const [showReverseForm, setShowReverseForm] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+
+  useFocusTrap(Boolean(journal), drawerRef);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -92,22 +98,26 @@ export function JournalDrawer({
       className="fixed inset-0 z-50 flex justify-end bg-black/25"
       role="dialog"
       aria-modal="true"
-      aria-label={`Journal ${journal.reference}`}
+      aria-labelledby={titleId}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="animate-lz-drawer flex h-full w-full max-w-2xl flex-col bg-k-surface border-l border-k-border-strong shadow-xl">
+      <div
+        ref={drawerRef}
+        tabIndex={-1}
+        className="animate-fold-drawer flex h-full w-full max-w-2xl flex-col bg-k-surface border-l border-k-border-strong shadow-xl"
+      >
         <div className="flex items-start justify-between gap-4 border-b border-k-border px-8 py-6">
           <div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-k-ink-muted">
-              <span className="font-mono text-k-ink font-medium">{journal.reference}</span>
+              <span className="fig-ref text-k-ink font-medium">{journal.reference}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">{journal.date}</span>
+              <span className="fig-meta">{journal.date}</span>
               <span aria-hidden="true">·</span>
               <StatusText status={journal.status} />
             </div>
-            <h2 className="mt-2 text-lg font-semibold tracking-tight text-k-ink">
+            <h2 id={titleId} className="mt-2 text-lg font-semibold tracking-tight text-k-ink">
               {journal.memo}
             </h2>
           </div>
@@ -231,7 +241,7 @@ export function JournalDrawer({
           )}
 
           {error && (
-            <div className="rounded-xl border border-k-neg bg-k-neg-bg px-4 py-3 text-xs text-k-neg">
+            <div role="alert" className="rounded-xl border border-k-neg bg-k-neg-bg px-4 py-3 text-xs text-k-neg">
               {error}
             </div>
           )}
@@ -246,7 +256,7 @@ export function JournalDrawer({
                     type="date"
                     value={reverseDate}
                     onChange={(e) => setReverseDate(e.target.value)}
-                    className="w-full rounded-xl border border-k-border bg-k-surface px-3 py-2 text-sm font-mono text-k-ink focus:border-k-accent focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-k-border-control/70 bg-k-surface px-3 text-sm font-mono text-k-ink"
                   />
                 </label>
                 <label className="block space-y-1.5">
@@ -256,7 +266,7 @@ export function JournalDrawer({
                     value={reverseMemo}
                     onChange={(e) => setReverseMemo(e.target.value)}
                     placeholder={`Reversal of ${journal.reference}`}
-                    className="w-full rounded-xl border border-k-border bg-k-surface px-3 py-2 text-sm text-k-ink focus:border-k-accent focus:outline-none"
+                    className="w-full h-9 rounded-xl border border-k-border-control/70 bg-k-surface px-3 text-sm text-k-ink"
                   />
                 </label>
               </div>
@@ -328,13 +338,17 @@ export function ManualJournalModal({
 }: ManualJournalModalProps) {
   const orgAccounts = getOrgAccounts(state, organisationId);
   const org = state.organisations.find((o) => o.id === organisationId);
-  const [date, setDate] = useState('2026-03-28');
+  const [date, setDate] = useState(SIMULATION_DATE_ISO);
   const [memo, setMemo] = useState('');
   const [rows, setRows] = useState<DraftLineRow[]>([
     { key: '1', accountCode: '5200', description: '', debitText: '500.00', creditText: '' },
     { key: '2', accountCode: '2000', description: '', debitText: '', creditText: '500.00' },
   ]);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const modalRef = useRef<HTMLFormElement>(null);
+  const modalTitleId = useId();
+
+  useFocusTrap(true, modalRef);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -417,18 +431,20 @@ export function ManualJournalModal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
       role="dialog"
       aria-modal="true"
-      aria-label="Post Manual Journal"
+      aria-labelledby={modalTitleId}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <form
+        ref={modalRef}
+        tabIndex={-1}
         onSubmit={handleSubmit}
-        className="animate-lz-fade k-panel-shadow flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl overflow-hidden bg-k-surface border border-k-border"
+        className="animate-fold-fade k-panel-shadow flex max-h-[90vh] w-full max-w-3xl flex-col rounded-2xl overflow-hidden bg-k-surface border border-k-border"
       >
         <div className="flex items-center justify-between border-b border-k-border bg-k-surface-alt/60 px-8 py-5">
           <div>
-            <h2 className="text-base font-semibold text-k-ink">Post Manual Journal</h2>
+            <h2 id={modalTitleId} className="text-base font-semibold text-k-ink">Post Manual Journal</h2>
             <p className="mt-0.5 text-xs text-k-ink-muted">
               Validates open financial period, integer cents, debit/credit balance, and ledger version {org?.ledgerVersion ?? 0}.
             </p>
@@ -581,7 +597,7 @@ export function ManualJournalModal({
           </div>
 
           {submitError && (
-            <div className="rounded-xl border border-k-neg bg-k-neg-bg px-4 py-3 text-xs text-k-neg">
+            <div role="alert" className="rounded-xl border border-k-neg bg-k-neg-bg px-4 py-3 text-xs text-k-neg">
               {submitError}
             </div>
           )}

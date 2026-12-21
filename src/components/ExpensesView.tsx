@@ -11,6 +11,7 @@ import {
   splitTaxAmount,
 } from '../accounting/index.ts';
 import { recordDirectExpense } from '../application/index.ts';
+import { SIMULATION_DATE_ISO } from '../lib/simulation.ts';
 import { DataTable, type DataTableColumn } from './DataTable.tsx';
 import { PageHeader } from './ui/PageHeader.tsx';
 import { DetailDrawer } from './ui/DetailDrawer.tsx';
@@ -48,7 +49,7 @@ export function ExpensesView({
   );
   const defaultTaxId = taxCodes.find((t) => t.isDefault)?.id ?? taxCodes[0]?.id ?? '';
 
-  const [date, setDate] = useState('2026-03-28');
+  const [date, setDate] = useState(SIMULATION_DATE_ISO);
   const [payeeName, setPayeeName] = useState('');
   const [description, setDescription] = useState('');
   const [accountCode, setAccountCode] = useState('5100');

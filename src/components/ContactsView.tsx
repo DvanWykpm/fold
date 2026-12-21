@@ -8,7 +8,9 @@ import { DataTable, type DataTableColumn } from './DataTable.tsx';
 import { PageHeader } from './ui/PageHeader.tsx';
 import { DetailDrawer } from './ui/DetailDrawer.tsx';
 import { EmptyState } from './ui/EmptyState.tsx';
-import { CurrencyDisplay } from './ui/CurrencyDisplay.tsx';
+import { FinancialFigure } from './ui/FinancialFigure.tsx';
+import { Button } from './ui/Button.tsx';
+import { Field, Input } from './ui/Field.tsx';
 
 interface ContactsViewProps {
   mode: 'CUSTOMER' | 'SUPPLIER';
@@ -81,7 +83,7 @@ export function ContactsView({
       sortValue: (r) => r.code,
       searchValue: (r) => r.code,
       exportValue: (r) => r.code,
-      render: (r) => <span className="font-mono text-xs text-k-ink-2">{r.code}</span>,
+      render: (r) => <span className="fig-code text-k-ink-2">{r.code}</span>,
     },
     {
       id: 'name',
@@ -92,7 +94,7 @@ export function ContactsView({
       exportValue: (r) => r.name,
       render: (r) => (
         <div>
-          <div className="text-sm font-medium text-k-ink">{r.name}</div>
+          <div className="text-[13px] font-medium text-k-ink">{r.name}</div>
           <div className="text-xs text-k-ink-muted">
             {r.email ?? 'No email'}
             {r.phone ? ` · ${r.phone}` : ''}
@@ -106,7 +108,7 @@ export function ContactsView({
       searchValue: (r) => r.vatNumber ?? '',
       exportValue: (r) => r.vatNumber ?? '',
       render: (r) => (
-        <span className="font-mono text-xs text-k-ink-2">{r.vatNumber ?? '—'}</span>
+        <span className="fig-ref text-k-ink-2">{r.vatNumber ?? '—'}</span>
       ),
     },
     {
@@ -124,7 +126,7 @@ export function ContactsView({
       sortable: true,
       sortValue: (r) => r.totalBilledCents,
       exportValue: (r) => (r.totalBilledCents / 100).toFixed(2),
-      render: (r) => <CurrencyDisplay cents={r.totalBilledCents} className="text-xs text-k-ink-2" />,
+      render: (r) => <FinancialFigure cents={r.totalBilledCents} variant="table" className="text-k-ink-2" />,
     },
     {
       id: 'open',
@@ -134,9 +136,10 @@ export function ContactsView({
       sortValue: (r) => r.openBalanceCents,
       exportValue: (r) => (r.openBalanceCents / 100).toFixed(2),
       render: (r) => (
-        <CurrencyDisplay
+        <FinancialFigure
           cents={r.openBalanceCents}
-          className={`text-xs font-medium ${r.openBalanceCents > 0 ? 'text-k-warn' : 'text-k-ink'}`}
+          variant="table"
+          className={`font-semibold ${r.openBalanceCents > 0 ? 'text-k-orange-text' : 'text-k-ink'}`}
         />
       ),
     },
@@ -186,7 +189,7 @@ export function ContactsView({
   const totalOpen = rows.reduce((s, r) => s + r.openBalanceCents, 0);
 
   return (
-    <div className="animate-lz-fade space-y-6">
+    <div className="animate-fold-fade space-y-6">
       <PageHeader
         title={isCustomer ? 'Customers' : 'Suppliers'}
         description={
@@ -196,14 +199,10 @@ export function ContactsView({
         }
         meta={`${rows.length} total · Open ${formatZar(totalOpen)}`}
         actions={
-          <button
-            type="button"
-            onClick={() => onToggleCreateDrawer(true)}
-            className="inline-flex items-center gap-1.5 bg-k-accent px-3.5 py-2 text-xs font-semibold text-k-accent-ink hover:bg-k-accent-hover transition-colors"
-          >
+          <Button variant="primary" onClick={() => onToggleCreateDrawer(true)}>
             <Plus className="h-3.5 w-3.5" />
             New {isCustomer ? 'Customer' : 'Supplier'}
-          </button>
+          </Button>
         }
       />
 
@@ -216,13 +215,14 @@ export function ContactsView({
           onAction={() => onToggleCreateDrawer(true)}
         />
       ) : (
-        <div className="border border-k-border bg-k-surface p-5">
+        <div className="rounded-2xl border border-k-border bg-k-surface p-5 sm:p-6 k-card-shadow">
           <DataTable
             rows={rows}
             columns={columns}
             searchPlaceholder={`Search ${isCustomer ? 'customers' : 'suppliers'}, email, VAT…`}
             exportFilename={`fold-${isCustomer ? 'customers' : 'suppliers'}.csv`}
             pageSize={10}
+            getRowLabel={(r) => r.name}
           />
         </div>
       )}
@@ -235,81 +235,81 @@ export function ContactsView({
         onClose={() => onToggleCreateDrawer(false)}
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          <label className="block space-y-1.5">
-            <span className="text-xs font-medium text-k-ink-2">Legal / Practice Name</span>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder={isCustomer ? 'e.g. ClearAlign Orthodontics (Pty) Ltd' : 'e.g. BrightClean Services'}
-              className="w-full border border-k-border px-3 py-2 text-sm focus:border-k-border-strong focus:outline-none"
-            />
-          </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-k-ink-2">Email</span>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="accounts@..."
-                className="w-full border border-k-border px-3 py-2 text-xs focus:border-k-border-strong focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-k-ink-2">Phone</span>
-              <input
+          <Field label="Legal / Practice Name">
+            {(props) => (
+              <Input
+                {...props}
                 type="text"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+27 ..."
-                className="w-full border border-k-border px-3 py-2 text-xs focus:border-k-border-strong focus:outline-none"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder={isCustomer ? 'e.g. ClearAlign Orthodontics (Pty) Ltd' : 'e.g. BrightClean Services'}
               />
-            </label>
+            )}
+          </Field>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Field label="Email">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="accounts@..."
+                />
+              )}
+            </Field>
+            <Field label="Phone">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="text"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+27 ..."
+                />
+              )}
+            </Field>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-k-ink-2">SA VAT Number</span>
-              <input
-                type="text"
-                value={vatNumber}
-                onChange={(e) => setVatNumber(e.target.value)}
-                placeholder="4XXXXXXXXX"
-                className="w-full border border-k-border px-3 py-2 text-xs font-mono focus:border-k-border-strong focus:outline-none"
-              />
-            </label>
-            <label className="block space-y-1.5">
-              <span className="text-xs font-medium text-k-ink-2">Default Terms (days)</span>
-              <input
-                type="number"
-                min="0"
-                max="120"
-                value={termsDays}
-                onChange={(e) => setTermsDays(e.target.value)}
-                className="w-full border border-k-border px-3 py-2 text-xs font-mono focus:border-k-border-strong focus:outline-none"
-              />
-            </label>
+            <Field label="SA VAT Number">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="text"
+                  value={vatNumber}
+                  onChange={(e) => setVatNumber(e.target.value)}
+                  placeholder="4XXXXXXXXX"
+                  className="fig-ref"
+                />
+              )}
+            </Field>
+            <Field label="Default Terms (days)">
+              {(props) => (
+                <Input
+                  {...props}
+                  type="number"
+                  min="0"
+                  max="120"
+                  value={termsDays}
+                  onChange={(e) => setTermsDays(e.target.value)}
+                  className="fig-table"
+                />
+              )}
+            </Field>
           </div>
           {error && (
-            <div className="border border-k-neg bg-k-neg-bg px-3 py-2 text-xs text-k-neg">
+            <div role="alert" className="rounded-xl border border-k-neg bg-k-neg-bg px-3.5 py-2.5 text-xs text-k-neg">
               {error}
             </div>
           )}
           <div className="flex justify-end gap-2 pt-4 border-t border-k-border">
-            <button
-              type="button"
-              onClick={() => onToggleCreateDrawer(false)}
-              className="border border-k-border px-4 py-2 text-xs font-medium text-k-ink hover:border-k-border-strong"
-            >
+            <Button variant="secondary" onClick={() => onToggleCreateDrawer(false)}>
               Cancel
-            </button>
-            <button
-              type="submit"
-              className="bg-k-accent px-4 py-2 text-xs font-semibold text-k-accent-ink hover:bg-k-accent-hover"
-            >
+            </Button>
+            <Button type="submit" variant="primary">
               Save {isCustomer ? 'Customer' : 'Supplier'}
-            </button>
+            </Button>
           </div>
         </form>
       </DetailDrawer>

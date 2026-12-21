@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Activity,
@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import type { Organisation } from '../../domain/entities.ts';
 import type { AppRoute, QuickCreateAction } from '../../types/navigation.ts';
+import { useDismissableLayer } from '../../lib/a11y.ts';
 import { FoldMark, FoldWordmark } from '../brand/FoldLogo.tsx';
 
 interface NavGroupDef {
@@ -133,6 +134,19 @@ export function ApplicationSidebar({
   onSwitchOrg,
 }: ApplicationSidebarProps) {
   const [orgMenuOpen, setOrgMenuOpen] = useState(false);
+  const orgMenuRef = useRef<HTMLDivElement>(null);
+  const closeOrgMenu = useCallback(() => setOrgMenuOpen(false), []);
+
+  useDismissableLayer(orgMenuOpen, orgMenuRef, closeOrgMenu);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onCloseMobile]);
 
   const renderSidebarBody = (isMobile: boolean) => {
     const isNarrow = !isMobile && collapsed;
@@ -209,7 +223,7 @@ export function ApplicationSidebar({
           {NAV_GROUPS.map((group) => (
             <div key={group.heading} className="space-y-0.5">
               {!isNarrow && (
-                <div className="px-3 pb-1.5 text-[11px] font-medium text-k-rail-muted/80">
+                <div className="px-3 pb-1.5 text-[11px] font-medium text-k-rail-muted">
                   {group.heading}
                 </div>
               )}
@@ -221,6 +235,7 @@ export function ApplicationSidebar({
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => {
                       onNavigate(item.id);
                       if (isMobile) onCloseMobile();
@@ -238,7 +253,7 @@ export function ApplicationSidebar({
                       <motion.span
                         layoutId={isMobile ? 'fold-nav-active-mobile' : 'fold-nav-active'}
                         transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                        className="absolute inset-0 rounded-lg bg-k-rail-surface ring-1 ring-white/8"
+                        className="absolute inset-0 rounded-lg bg-k-rail-surface ring-1 ring-white/10"
                         aria-hidden="true"
                       />
                     )}
@@ -246,7 +261,7 @@ export function ApplicationSidebar({
                       <Icon
                         className={`h-4 w-4 shrink-0 ${
                           active
-                            ? 'text-[#5C88FF]'
+                            ? 'text-k-rail-active-icon'
                             : 'text-k-rail-muted group-hover:text-k-rail-ink'
                         }`}
                       />
@@ -254,8 +269,8 @@ export function ApplicationSidebar({
                     </span>
                     {!isNarrow && badge > 0 && (
                       <span
-                        className={`relative z-10 font-mono text-[10px] tabular-nums ${
-                          active ? 'text-[#7AA0FF]' : 'text-k-orange'
+                        className={`relative z-10 font-mono text-[11px] font-medium tabular-nums ${
+                          active ? 'text-k-rail-active-icon' : 'text-k-rail-badge'
                         }`}
                       >
                         {badge}
@@ -270,9 +285,11 @@ export function ApplicationSidebar({
 
         {/* Bottom Workspace Switcher & Quick Create */}
         <div className="border-t border-k-rail-border p-3 space-y-2.5 shrink-0">
-          <div className="relative">
+          <div ref={orgMenuRef} className="relative">
             <button
               type="button"
+              aria-expanded={orgMenuOpen}
+              aria-haspopup="menu"
               onClick={() => setOrgMenuOpen((v) => !v)}
               className={`flex w-full items-center gap-2.5 rounded-lg bg-k-rail-surface hover:bg-k-rail-hover border border-k-rail-border transition-colors ${
                 isNarrow ? 'justify-center p-2' : 'justify-between px-3 py-2.5'
@@ -280,7 +297,7 @@ export function ApplicationSidebar({
               title={activeOrg.name}
             >
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-k-accent font-mono text-[10px] font-bold text-white">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-k-accent font-mono text-[11px] font-bold text-white">
                   {activeOrg.name.slice(0, 2).toUpperCase()}
                 </span>
                 {!isNarrow && (

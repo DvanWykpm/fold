@@ -10,7 +10,6 @@ import type {
 import {
   computeTrialBalance,
   formatZaDate,
-  formatZar,
   getOrgAccounts,
   getOrgPeriods,
   journalsToCsv,
@@ -475,17 +474,24 @@ export function GeneralLedgerView({
               lines.map((line) => (
                 <tr
                   key={line.id}
+                  tabIndex={0}
                   onClick={() => onSelectJournal(line.journalId)}
-                  className="border-b border-k-border-subtle hover:bg-k-surface-alt cursor-pointer text-xs"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectJournal(line.journalId);
+                    }
+                  }}
+                  className="border-b border-k-border-subtle hover:bg-k-surface-alt focus-visible:bg-k-surface-alt cursor-pointer text-xs"
                 >
-                  <td className="py-2.5 px-4 font-mono text-k-ink-2 whitespace-nowrap">
+                  <td className="py-2.5 px-4 fig-meta text-k-ink-2 whitespace-nowrap">
                     {formatZaDate(line.date)}
                   </td>
-                  <td className="py-2.5 px-4 font-mono font-medium text-k-ink whitespace-nowrap">
+                  <td className="py-2.5 px-4 fig-ref font-medium text-k-ink whitespace-nowrap">
                     {line.journalRef}
                   </td>
                   <td className="py-2.5 px-4 whitespace-nowrap">
-                    <span className="font-mono font-medium text-k-ink">{line.accountCode}</span>
+                    <span className="fig-code font-medium text-k-ink">{line.accountCode}</span>
                     <span className="ml-2 text-k-ink-muted">{line.accountName}</span>
                   </td>
                   <td className="py-2.5 px-4 text-k-ink">{line.description}</td>

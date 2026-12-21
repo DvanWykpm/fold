@@ -72,11 +72,15 @@ export function recordPayment(
   let totalAmountCents = 0;
   let counterpartyName = '';
   const resolvedAllocations: PaymentAllocation[] = [];
+  const allocatedByTarget = new Map<string, number>();
 
   for (const alloc of input.allocations) {
     if (!Number.isInteger(alloc.amountCents) || alloc.amountCents <= 0) {
       throw new DomainError('INVALID_PAYMENT', 'Allocation amount must be a positive integer cent value.');
     }
+
+    const targetKey = `${alloc.targetType}:${alloc.targetId}`;
+    const cumulativeAmount = (allocatedByTarget.get(targetKey) ?? 0) + alloc.amountCents;
 
     if (input.direction === 'INBOUND') {
       if (alloc.targetType !== 'INVOICE') {
@@ -92,10 +96,10 @@ export function recordPayment(
         throw new DomainError('INVOICE_NOT_OPEN', `${inv.number} is ${inv.status} and cannot accept payments.`);
       }
       const outstanding = inv.totalCents - inv.amountPaidCents - inv.creditedCents;
-      if (alloc.amountCents > outstanding) {
+      if (cumulativeAmount > outstanding) {
         throw new DomainError(
           'OVERPAYMENT',
-          `Payment ${formatZar(alloc.amountCents)} exceeds open balance ${formatZar(outstanding)} on ${inv.number}.`,
+          `Payment ${formatZar(cumulativeAmount)} exceeds open balance ${formatZar(outstanding)} on ${inv.number}.`,
         );
       }
       counterpartyName = counterpartyName || inv.customerName;
@@ -119,10 +123,10 @@ export function recordPayment(
         throw new DomainError('BILL_NOT_OPEN', `${bill.number} is ${bill.status} and cannot accept payments.`);
       }
       const outstanding = bill.totalCents - bill.amountPaidCents - bill.creditedCents;
-      if (alloc.amountCents > outstanding) {
+      if (cumulativeAmount > outstanding) {
         throw new DomainError(
           'OVERPAYMENT',
-          `Payment ${formatZar(alloc.amountCents)} exceeds open balance ${formatZar(outstanding)} on ${bill.number}.`,
+          `Payment ${formatZar(cumulativeAmount)} exceeds open balance ${formatZar(outstanding)} on ${bill.number}.`,
         );
       }
       counterpartyName = counterpartyName || bill.supplierName;
@@ -134,6 +138,7 @@ export function recordPayment(
       });
     }
 
+    allocatedByTarget.set(targetKey, cumulativeAmount);
     totalAmountCents += alloc.amountCents;
   }
 
@@ -211,9 +216,9 @@ export function recordPayment(
   };
 
   const nextInvoices = posted.state.invoices.map((inv) => {
-    const matched = resolvedAllocations.find((a) => a.targetType === 'INVOICE' && a.targetId === inv.id);
-    if (!matched) return inv;
-    const paid = inv.amountPaidCents + matched.amountCents;
+    const applied = allocatedByTarget.get(`INVOICE:${inv.id}`);
+    if (!applied) return inv;
+    const paid = inv.amountPaidCents + applied;
     const open = inv.totalCents - paid - inv.creditedCents;
     const status: TransactionLifecycleStatus = open <= 0 ? 'PAID' : 'PARTIALLY_PAID';
     return {
@@ -226,9 +231,9 @@ export function recordPayment(
   });
 
   const nextBills = posted.state.bills.map((bill) => {
-    const matched = resolvedAllocations.find((a) => a.targetType === 'BILL' && a.targetId === bill.id);
-    if (!matched) return bill;
-    const paid = bill.amountPaidCents + matched.amountCents;
+    const applied = allocatedByTarget.get(`BILL:${bill.id}`);
+    if (!applied) return bill;
+    const paid = bill.amountPaidCents + applied;
     const open = bill.totalCents - paid - bill.creditedCents;
     const status: TransactionLifecycleStatus = open <= 0 ? 'PAID' : 'PARTIALLY_PAID';
     return {

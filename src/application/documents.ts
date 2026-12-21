@@ -438,6 +438,21 @@ export function postInvoiceToLedger(
   });
 
   const isCreditNote = existing.kind === 'CREDIT_NOTE';
+  if (isCreditNote && existing.relatedInvoiceId) {
+    const related = state.invoices.find(
+      (i) => i.id === existing.relatedInvoiceId && i.organisationId === params.organisationId,
+    );
+    if (!related || related.kind !== 'INVOICE') {
+      throw new DomainError('INVOICE_NOT_FOUND', 'Related invoice for credit note not found.');
+    }
+    const remainingCreditable = related.totalCents - related.creditedCents;
+    if (totalCents > remainingCreditable) {
+      throw new DomainError(
+        'CREDIT_EXCEEDS_INVOICE',
+        `Credit note ${existing.number} (${totalCents}) exceeds remaining creditable balance (${remainingCreditable}) on ${related.number}.`,
+      );
+    }
+  }
   const entries: JournalEntryDraft[] = [];
 
   if (!isCreditNote) {
@@ -597,7 +612,66 @@ export function issueCreditNoteForInvoice(
     );
   }
 
-  const firstLine = original.lines[0];
+  const isFullCredit = targetGross === original.totalCents;
+  const creditTaxBasis = isFullCredit ? original.taxBasis : 'INCLUSIVE';
+  const creditLines = (() => {
+    if (isFullCredit) {
+      return original.lines.map((line) => ({
+        description: params.description?.trim()
+          ? `${params.description.trim()} — ${line.description}`
+          : `Credit: ${line.description}`,
+        accountCode: line.accountCode,
+        quantity: line.quantity,
+        unitPriceCents: line.unitPriceCents,
+        taxCodeId: line.taxCodeId,
+      }));
+    }
+
+    const totalDenom = BigInt(original.totalCents);
+    const halfDenom = totalDenom / 2n;
+    const targetBig = BigInt(targetGross);
+    let allocated = 0;
+    const built: {
+      description: string;
+      accountCode: string;
+      quantity: number;
+      unitPriceCents: Cents;
+      taxCodeId: string;
+    }[] = [];
+
+    original.lines.forEach((line, idx) => {
+      const remaining = targetGross - allocated;
+      if (remaining <= 0) return;
+      const share =
+        idx === original.lines.length - 1
+          ? remaining
+          : Math.min(
+              remaining,
+              Number((targetBig * BigInt(line.grossCents) + halfDenom) / totalDenom),
+            );
+      if (share <= 0) return;
+      allocated += share;
+      built.push({
+        description: params.description?.trim()
+          ? `${params.description.trim()} — ${line.description}`
+          : `Credit: ${line.description}`,
+        accountCode: line.accountCode,
+        quantity: 1,
+        unitPriceCents: share,
+        taxCodeId: line.taxCodeId,
+      });
+    });
+
+    if (allocated < targetGross && built.length > 0) {
+      built[built.length - 1] = {
+        ...built[built.length - 1],
+        unitPriceCents: built[built.length - 1].unitPriceCents + (targetGross - allocated),
+      };
+    }
+
+    return built;
+  })();
+
   const res = createInvoice(state, {
     organisationId: params.organisationId,
     actorUserId: params.actorUserId,
@@ -606,20 +680,12 @@ export function issueCreditNoteForInvoice(
     relatedInvoiceId: original.id,
     issueDate: params.issueDate,
     dueDate: params.issueDate,
-    taxBasis: 'INCLUSIVE',
+    taxBasis: creditTaxBasis,
     notes: `Credit note against ${original.number}`,
     initialStatus: params.postImmediately === false ? 'DRAFT' : 'POSTED',
     idempotencyKey: params.idempotencyKey,
     timestamp: params.timestamp,
-    lines: [
-      {
-        description: params.description?.trim() || `Credit note for ${original.number}`,
-        accountCode: firstLine.accountCode,
-        quantity: 1,
-        unitPriceCents: targetGross,
-        taxCodeId: firstLine.taxCodeId,
-      },
-    ],
+    lines: creditLines,
   });
 
   return { state: res.state, creditNote: res.invoice, journal: res.journal };
@@ -1193,7 +1259,117 @@ export function reverseJournalWithAudit(
   if (res.deduplicated) return res;
 
   const original = state.journals.find((j) => j.id === params.journalId);
-  const next = appendAuditLog(res.state, {
+  const ts = params.timestamp ?? new Date().toISOString();
+
+  let syncedState = res.state;
+  const unmatchBankTxnIds = new Set<string>();
+
+  const addCentsToMap = (map: Map<string, Cents>, id: string, cents: Cents) => {
+    map.set(id, (map.get(id) ?? 0) + cents);
+  };
+
+  const unwindSettledDocuments = <
+    T extends {
+      id: string;
+      status: TransactionLifecycleStatus;
+      totalCents: Cents;
+      amountPaidCents: Cents;
+      creditedCents: Cents;
+      paidAt?: string;
+      updatedAt: string;
+    },
+  >(
+    docs: readonly T[],
+    amounts: ReadonlyMap<string, Cents>,
+    field: 'amountPaidCents' | 'creditedCents',
+  ): readonly T[] => {
+    if (amounts.size === 0) return docs;
+    return docs.map((doc) => {
+      const reduced = amounts.get(doc.id);
+      if (!reduced || doc.status === 'REVERSED' || doc.status === 'CANCELLED') return doc;
+      const nextPaid = field === 'amountPaidCents' ? Math.max(0, doc.amountPaidCents - reduced) : doc.amountPaidCents;
+      const nextCredited = field === 'creditedCents' ? Math.max(0, doc.creditedCents - reduced) : doc.creditedCents;
+      const netOpen = doc.totalCents - nextPaid - nextCredited;
+      const status: TransactionLifecycleStatus =
+        netOpen <= 0 ? 'PAID' : nextPaid > 0 || nextCredited > 0 ? 'PARTIALLY_PAID' : 'POSTED';
+      return {
+        ...doc,
+        amountPaidCents: nextPaid,
+        creditedCents: nextCredited,
+        status,
+        paidAt: netOpen <= 0 ? doc.paidAt : undefined,
+        updatedAt: ts,
+      };
+    });
+  };
+
+  if (original) {
+    let nextInvoices = syncedState.invoices;
+    let nextBills = syncedState.bills;
+    let nextExpenses = syncedState.expenses;
+
+    if (original.sourceType === 'INVOICE' || original.sourceType === 'CREDIT_NOTE') {
+      const creditReversalsByInvoice = new Map<string, Cents>();
+      nextInvoices = nextInvoices.map((inv) => {
+        if (inv.organisationId !== params.organisationId || inv.journalId !== original.id) return inv;
+        if (inv.kind === 'CREDIT_NOTE' && inv.relatedInvoiceId) {
+          addCentsToMap(creditReversalsByInvoice, inv.relatedInvoiceId, inv.totalCents);
+        }
+        return { ...inv, status: 'REVERSED' as TransactionLifecycleStatus, updatedAt: ts };
+      });
+      nextInvoices = unwindSettledDocuments(nextInvoices, creditReversalsByInvoice, 'creditedCents');
+    } else if (original.sourceType === 'BILL') {
+      nextBills = nextBills.map((bill) =>
+        bill.organisationId === params.organisationId && bill.journalId === original.id
+          ? { ...bill, status: 'REVERSED' as TransactionLifecycleStatus, updatedAt: ts }
+          : bill,
+      );
+    } else if (original.sourceType === 'EXPENSE') {
+      nextExpenses = nextExpenses.map((exp) =>
+        exp.organisationId === params.organisationId && exp.journalId === original.id
+          ? { ...exp, status: 'REVERSED' as TransactionLifecycleStatus }
+          : exp,
+      );
+    } else if (original.sourceType === 'PAYMENT') {
+      const invoiceUnwind = new Map<string, Cents>();
+      const billUnwind = new Map<string, Cents>();
+      for (const p of syncedState.payments) {
+        if (p.organisationId !== params.organisationId || p.journalId !== original.id) continue;
+        if (p.bankTransactionId) unmatchBankTxnIds.add(p.bankTransactionId);
+        for (const a of p.allocations) {
+          addCentsToMap(a.targetType === 'INVOICE' ? invoiceUnwind : billUnwind, a.targetId, a.amountCents);
+        }
+      }
+      nextInvoices = unwindSettledDocuments(nextInvoices, invoiceUnwind, 'amountPaidCents');
+      nextBills = unwindSettledDocuments(nextBills, billUnwind, 'amountPaidCents');
+    }
+
+    const nextBankTransactions = syncedState.bankTransactions.map((txn) => {
+      if (txn.organisationId !== params.organisationId) return txn;
+      if (txn.matchedJournalId === original.id || unmatchBankTxnIds.has(txn.id)) {
+        return {
+          ...txn,
+          status: 'UNRECONCILED' as const,
+          matchedPaymentId: undefined,
+          matchedDocumentType: undefined,
+          matchedDocumentId: undefined,
+          matchedJournalId: undefined,
+          reconciledAt: undefined,
+        };
+      }
+      return txn;
+    });
+
+    syncedState = {
+      ...syncedState,
+      invoices: nextInvoices,
+      bills: nextBills,
+      expenses: nextExpenses,
+      bankTransactions: nextBankTransactions,
+    };
+  }
+
+  const next = appendAuditLog(syncedState, {
     organisationId: params.organisationId,
     actorUserId: params.actorUserId,
     action: 'JOURNAL_REVERSED',
@@ -1205,7 +1381,7 @@ export function reverseJournalWithAudit(
       originalJournalId: params.journalId,
       reversalJournalId: res.reversal.id,
     },
-    timestamp: params.timestamp,
+    timestamp: ts,
   });
 
   return { ...res, state: next };

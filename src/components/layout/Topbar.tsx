@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Bell,
@@ -26,6 +26,7 @@ import {
 import type { Organisation, User } from '../../domain/entities.ts';
 import { type AppRoute, type QuickCreateAction, ROUTE_META } from '../../types/navigation.ts';
 import type { ThemeMode } from '../../types/theme.ts';
+import { useDismissableLayer } from '../../lib/a11y.ts';
 
 export interface NotificationItem {
   id: string;
@@ -85,17 +86,13 @@ export function Topbar({
   const [profileOpen, setProfileOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const onOutside = (e: MouseEvent) => {
-      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target as Node)) {
-        setCreateOpen(false);
-        setNotifOpen(false);
-        setProfileOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+  const closeMenus = useCallback(() => {
+    setCreateOpen(false);
+    setNotifOpen(false);
+    setProfileOpen(false);
   }, []);
+
+  useDismissableLayer(createOpen || notifOpen || profileOpen, menuContainerRef, closeMenus);
 
   const meta = ROUTE_META[activeRoute];
   const initials = activeUser.fullName
@@ -128,7 +125,7 @@ export function Topbar({
             <Search className="h-4 w-4 shrink-0 text-k-ink-muted" />
             <span className="truncate text-[13px]">Search anything…</span>
           </span>
-          <kbd className="hidden sm:inline-flex items-center rounded-md border border-k-border bg-k-surface-alt px-1.5 py-0.5 font-mono text-[10px] text-k-ink-2 shrink-0">
+          <kbd className="hidden sm:inline-flex items-center rounded-md border border-k-border bg-k-surface-alt px-1.5 py-0.5 font-mono text-[11px] text-k-ink-2 shrink-0">
             ⌘ K
           </kbd>
         </button>
@@ -146,12 +143,14 @@ export function Topbar({
         <div className="relative">
           <button
             type="button"
+            aria-expanded={createOpen}
+            aria-haspopup="menu"
             onClick={() => {
               setCreateOpen((v) => !v);
               setNotifOpen(false);
               setProfileOpen(false);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-k-surface border border-k-border px-3 py-2 text-xs font-semibold text-k-ink hover:border-k-accent/60 transition-colors whitespace-nowrap k-card-shadow"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-k-surface border border-k-border-control/60 px-3 py-2 text-xs font-semibold text-k-ink hover:border-k-accent-text transition-colors whitespace-nowrap k-card-shadow"
           >
             <Plus className="h-3.5 w-3.5 text-k-accent-text" />
             <span className="hidden sm:inline">Quick Actions</span>
@@ -217,9 +216,9 @@ export function Topbar({
         <button
           type="button"
           onClick={onToggleTheme}
-          title={theme === 'dark' ? 'Switch to Warm Ivory (Light)' : 'Switch to Charcoal (Dark)'}
-          aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          className="flex h-9 w-9 items-center justify-center rounded-xl border border-k-border bg-k-surface text-k-ink-2 hover:border-k-accent/60 hover:text-k-ink transition-colors k-card-shadow"
+          title={theme === 'dark' ? 'Switch to Warm Chalk (Light)' : 'Switch to Midnight Ink (Dark)'}
+          aria-label={theme === 'dark' ? 'Switch to Warm Chalk light theme' : 'Switch to Midnight Ink dark theme'}
+          className="flex h-9 w-9 items-center justify-center rounded-xl border border-k-border-control/60 bg-k-surface text-k-ink-2 hover:border-k-accent-text hover:text-k-ink transition-colors k-card-shadow"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
         </button>
@@ -228,17 +227,26 @@ export function Topbar({
         <div className="relative">
           <button
             type="button"
+            aria-expanded={notifOpen}
+            aria-haspopup="menu"
             onClick={() => {
               setNotifOpen((v) => !v);
               setCreateOpen(false);
               setProfileOpen(false);
             }}
-            aria-label="Open notifications"
-            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-k-border bg-k-surface text-k-ink-2 hover:border-k-accent/60 hover:text-k-ink transition-colors k-card-shadow"
+            aria-label={
+              notifications.length > 0
+                ? `Open notifications (${notifications.length} pending)`
+                : 'Open notifications'
+            }
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-k-border-control/60 bg-k-surface text-k-ink-2 hover:border-k-accent-text hover:text-k-ink transition-colors k-card-shadow"
           >
             <Bell className="h-4 w-4" />
             {notifications.length > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-k-orange px-1 text-[9px] font-bold text-white tabular-nums">
+              <span
+                aria-hidden="true"
+                className="absolute -right-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-k-orange px-1 text-[11px] font-bold text-white tabular-nums leading-none"
+              >
                 {notifications.length}
               </span>
             )}
@@ -299,6 +307,8 @@ export function Topbar({
         <div className="relative">
           <button
             type="button"
+            aria-expanded={profileOpen}
+            aria-haspopup="menu"
             onClick={() => {
               setProfileOpen((v) => !v);
               setCreateOpen(false);

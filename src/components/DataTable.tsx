@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -9,7 +9,9 @@ import {
   Download,
   Search,
 } from 'lucide-react';
+import { escapeCsvCell } from '../accounting/index.ts';
 import { downloadTextFile } from '../lib/storage.ts';
+import { useDismissableLayer } from '../lib/a11y.ts';
 
 export interface DataTableColumn<T> {
   id: string;
@@ -41,13 +43,8 @@ interface DataTableProps<T extends { id: string }> {
   bulkActions?: readonly BulkAction<T>[];
   exportFilename?: string;
   onRowClick?: (row: T) => void;
+  getRowLabel?: (row: T) => string;
   toolbarExtra?: React.ReactNode;
-}
-
-function escapeCsvCell(value: string | number): string {
-  const s = String(value);
-  if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
-  return s;
 }
 
 export function DataTable<T extends { id: string }>({
@@ -61,6 +58,7 @@ export function DataTable<T extends { id: string }>({
   bulkActions = [],
   exportFilename,
   onRowClick,
+  getRowLabel,
   toolbarExtra,
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('');
@@ -68,6 +66,10 @@ export function DataTable<T extends { id: string }>({
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [page, setPage] = useState(1);
   const [showColumnsMenu, setShowColumnsMenu] = useState(false);
+  const columnsMenuRef = useRef<HTMLDivElement>(null);
+  const closeColumnsMenu = useCallback(() => setShowColumnsMenu(false), []);
+  useDismissableLayer(showColumnsMenu, columnsMenuRef, closeColumnsMenu);
+
   const [hiddenCols, setHiddenCols] = useState<Set<string>>(
     () => new Set(columns.filter((c) => c.defaultVisible === false).map((c) => c.id)),
   );
@@ -192,24 +194,31 @@ export function DataTable<T extends { id: string }>({
                   setPage(1);
                 }}
                 placeholder={searchPlaceholder}
-                className="w-full rounded-xl border border-k-border bg-k-surface-alt pl-8 pr-3 py-1.5 text-xs text-k-ink placeholder:text-k-ink-muted focus:border-k-border-strong focus:bg-k-surface focus:outline-none transition-colors"
+                aria-label={searchPlaceholder}
+                className="w-full h-9 rounded-xl border border-k-border-control/70 bg-k-surface-alt pl-8 pr-3 text-xs text-k-ink placeholder:text-k-ink-muted focus:bg-k-surface transition-colors"
               />
             </div>
           )}
           {toolbarExtra}
         </div>
 
-        <div className="flex items-center gap-2 relative">
+        <div ref={columnsMenuRef} className="flex items-center gap-2 relative">
           <button
             type="button"
+            aria-expanded={showColumnsMenu}
+            aria-haspopup="menu"
             onClick={() => setShowColumnsMenu((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-k-border bg-k-surface px-3 py-1.5 text-xs font-medium text-k-ink hover:border-k-accent/60 transition-colors whitespace-nowrap"
+            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-k-border-control/70 bg-k-surface px-3 text-xs font-medium text-k-ink hover:border-k-accent-text transition-colors whitespace-nowrap"
           >
             <Columns3 className="h-3.5 w-3.5" />
             Columns
           </button>
           {showColumnsMenu && (
-            <div className="k-panel-shadow absolute right-0 top-full z-20 mt-1.5 w-48 rounded-xl border border-k-border bg-k-surface p-1.5 space-y-0.5">
+            <div
+              role="menu"
+              aria-label="Toggle visible columns"
+              className="k-panel-shadow absolute right-0 top-full z-20 mt-1.5 w-48 rounded-xl border border-k-border bg-k-surface p-1.5 space-y-0.5"
+            >
               {columns.map((col) => {
                 const checked = !hiddenCols.has(col.id);
                 return (
@@ -233,7 +242,7 @@ export function DataTable<T extends { id: string }>({
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-k-border bg-k-surface px-3 py-1.5 text-xs font-medium text-k-ink hover:border-k-accent/60 transition-colors whitespace-nowrap"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-k-border-control/70 bg-k-surface px-3 text-xs font-medium text-k-ink hover:border-k-accent-text transition-colors whitespace-nowrap"
             >
               <Download className="h-3.5 w-3.5" />
               {selectedIds.size > 0 ? `Export (${selectedIds.size})` : 'Export CSV'}
@@ -271,7 +280,7 @@ export function DataTable<T extends { id: string }>({
       )}
 
       {errorText && (
-        <div className="rounded-xl border border-k-neg bg-k-neg-bg px-4 py-3 text-xs text-k-neg">
+        <div role="alert" className="rounded-xl border border-k-neg bg-k-neg-bg px-4 py-3 text-xs text-k-neg">
           {errorText}
         </div>
       )}
@@ -280,7 +289,7 @@ export function DataTable<T extends { id: string }>({
       <div className="overflow-x-auto border-t border-k-border">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-k-border fig-meta text-[10px] font-medium uppercase tracking-[0.08em] text-k-ink-muted">
+            <tr className="border-b border-k-border fig-meta font-medium uppercase tracking-[0.06em] text-k-ink-muted">
               {selectable && (
                 <th className="py-3 pr-2 w-8">
                   <input
@@ -288,15 +297,23 @@ export function DataTable<T extends { id: string }>({
                     checked={allPageSelected}
                     onChange={toggleSelectAllPage}
                     aria-label="Select all rows on page"
-                    className="accent-k-ink"
+                    className="accent-k-accent"
                   />
                 </th>
               )}
               {visibleColumns.map((col) => {
                 const isSorted = sortColId === col.id;
+                const ariaSort = col.sortable
+                  ? isSorted
+                    ? sortDir === 'asc'
+                      ? 'ascending'
+                      : 'descending'
+                    : 'none'
+                  : undefined;
                 return (
                   <th
                     key={col.id}
+                    aria-sort={ariaSort}
                     className={`py-3 px-2 first:pl-0 last:pr-0 whitespace-nowrap ${
                       col.align === 'right' ? 'text-right' : 'text-left'
                     } ${col.headerClassName ?? ''}`}
@@ -305,19 +322,19 @@ export function DataTable<T extends { id: string }>({
                       <button
                         type="button"
                         onClick={() => toggleSort(col)}
-                        className={`inline-flex items-center gap-1 uppercase tracking-[0.08em] hover:text-k-ink ${
+                        className={`inline-flex items-center gap-1 uppercase tracking-[0.06em] hover:text-k-ink ${
                           col.align === 'right' ? 'flex-row-reverse' : ''
                         } ${isSorted ? 'text-k-ink' : ''}`}
                       >
                         <span>{col.header}</span>
                         {isSorted ? (
                           sortDir === 'asc' ? (
-                            <ArrowUp className="h-3 w-3" />
+                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
                           ) : (
-                            <ArrowDown className="h-3 w-3" />
+                            <ArrowDown className="h-3 w-3" aria-hidden="true" />
                           )
                         ) : (
-                          <ArrowUpDown className="h-3 w-3 opacity-40" />
+                          <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
                         )}
                       </button>
                     ) : (
@@ -339,15 +356,29 @@ export function DataTable<T extends { id: string }>({
                 </td>
               </tr>
             ) : (
-              pagedRows.map((row) => {
+              pagedRows.map((row, rowIndex) => {
                 const isSelected = selectedIds.has(row.id);
+                const rowLabel = getRowLabel
+                  ? getRowLabel(row)
+                  : columns.find((c) => c.exportValue)?.exportValue?.(row) ?? `row ${rowIndex + 1}`;
                 return (
                   <tr
                     key={row.id}
+                    tabIndex={onRowClick ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
+                    onKeyDown={
+                      onRowClick
+                        ? (e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onRowClick(row);
+                            }
+                          }
+                        : undefined
+                    }
                     className={`border-b border-k-border-subtle transition-colors ${
                       isSelected ? 'bg-k-hover' : 'hover:bg-k-surface-alt'
-                    } ${onRowClick ? 'cursor-pointer' : ''}`}
+                    } ${onRowClick ? 'cursor-pointer focus-visible:bg-k-surface-alt' : ''}`}
                   >
                     {selectable && (
                       <td
@@ -358,8 +389,8 @@ export function DataTable<T extends { id: string }>({
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectRow(row.id)}
-                          aria-label={`Select row ${row.id}`}
-                          className="accent-k-ink mt-0.5"
+                          aria-label={`Select ${rowLabel}`}
+                          className="accent-k-accent mt-0.5"
                         />
                       </td>
                     )}

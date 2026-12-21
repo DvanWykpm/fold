@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight, FileMinus2, FileText, Plus, Receipt, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { SIMULATION_DATE_ISO } from '../lib/simulation.ts';
 import type {
   Bill,
   Invoice,
@@ -114,7 +115,7 @@ export function InvoicesBillsView({
   const [statusFilter, setStatusFilter] = useState<'ALL' | TransactionLifecycleStatus>('ALL');
   const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
   const [payingDocId, setPayingDocId] = useState<string | null>(null);
-  const [payDate, setPayDate] = useState('2026-03-28');
+  const [payDate, setPayDate] = useState(SIMULATION_DATE_ISO);
   const [payAmountText, setPayAmountText] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
 
@@ -746,7 +747,7 @@ export function InvoicesBillsView({
                 type="button"
                 onClick={() => {
                   setPayingDocId(row.id);
-                  setPayDate('2026-03-28');
+                  setPayDate(SIMULATION_DATE_ISO);
                   setPayAmountText((row.openCents / 100).toFixed(2));
                 }}
                 className="font-semibold text-k-ink underline underline-offset-4 hover:opacity-65"
@@ -1040,14 +1041,14 @@ export function InvoicesBillsView({
                         value={line.description}
                         onChange={(e) => updateLine(line.key, { description: e.target.value })}
                         placeholder={docType === 'INVOICE' ? 'Retainer fee' : 'Software / services'}
-                        className="w-full min-w-[200px] border border-k-border px-2.5 py-1.5 text-xs focus:border-k-border-strong focus:outline-none"
+                        className="w-full min-w-[200px] h-8 rounded-lg border border-k-border-control/70 bg-k-surface px-2.5 text-xs"
                       />
                     </td>
                     <td className="py-2 px-2">
                       <select
                         value={line.accountCode}
                         onChange={(e) => updateLine(line.key, { accountCode: e.target.value })}
-                        className="w-full min-w-[180px] border border-k-border bg-k-surface px-2 py-1.5 text-xs focus:border-k-border-strong focus:outline-none"
+                        className="w-full min-w-[180px] h-8 rounded-lg border border-k-border-control/70 bg-k-surface px-2 text-xs"
                       >
                         {activeAccounts.map((a) => (
                           <option key={a.code} value={a.code}>
@@ -1063,7 +1064,7 @@ export function InvoicesBillsView({
                         step="0.01"
                         value={line.quantityText}
                         onChange={(e) => updateLine(line.key, { quantityText: e.target.value })}
-                        className="w-16 border border-k-border px-2 py-1.5 text-right font-mono text-xs tabular-nums focus:border-k-border-strong focus:outline-none"
+                        className="w-16 h-8 rounded-lg border border-k-border-control/70 bg-k-surface px-2 text-right fig-table"
                       />
                     </td>
                     <td className="py-2 px-2">
@@ -1073,14 +1074,14 @@ export function InvoicesBillsView({
                         value={line.unitPriceText}
                         onChange={(e) => updateLine(line.key, { unitPriceText: e.target.value })}
                         placeholder="0.00"
-                        className="w-28 border border-k-border px-2 py-1.5 text-right font-mono text-xs tabular-nums focus:border-k-border-strong focus:outline-none"
+                        className="w-28 h-8 rounded-lg border border-k-border-control/70 bg-k-surface px-2 text-right fig-table"
                       />
                     </td>
                     <td className="py-2 px-2">
                       <select
                         value={line.taxCodeId}
                         onChange={(e) => updateLine(line.key, { taxCodeId: e.target.value })}
-                        className="border border-k-border bg-k-surface px-2 py-1.5 text-xs focus:border-k-border-strong focus:outline-none"
+                        className="h-8 rounded-lg border border-k-border-control/70 bg-k-surface px-2 text-xs"
                       >
                         {orgTaxCodes.map((tc) => (
                           <option key={tc.id} value={tc.id}>
@@ -1122,7 +1123,7 @@ export function InvoicesBillsView({
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-full border border-k-border px-3 py-2 text-xs focus:border-k-border-strong focus:outline-none"
+                  className="w-full h-9 rounded-xl border border-k-border-control/70 bg-k-surface px-3 text-xs"
                 />
               </label>
             </div>
@@ -1283,7 +1284,7 @@ export function InvoicesBillsView({
                       type="button"
                       onClick={() => {
                         setPayingDocId(selectedDoc.id);
-                        setPayDate('2026-03-28');
+                        setPayDate(SIMULATION_DATE_ISO);
                         setPayAmountText((selectedDoc.openCents / 100).toFixed(2));
                         setSelectedDocId(null);
                       }}
@@ -1462,7 +1463,7 @@ export function InvoicesBillsView({
                 organisationId,
                 actorUserId,
                 invoiceId: row.id,
-                issueDate: '2026-03-28',
+                issueDate: SIMULATION_DATE_ISO,
               });
               return {
                 next: res.state,

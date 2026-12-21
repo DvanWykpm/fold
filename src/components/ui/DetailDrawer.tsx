@@ -1,6 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
+import { useFocusTrap } from '../../lib/a11y.ts';
 
 interface DetailDrawerProps {
   open: boolean;
@@ -23,6 +24,11 @@ export function DetailDrawer({
   onClose,
   children,
 }: DetailDrawerProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+
+  useFocusTrap(open, panelRef);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -43,12 +49,14 @@ export function DetailDrawer({
           className="fixed inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[1px]"
           role="dialog"
           aria-modal="true"
-          aria-label={title}
+          aria-labelledby={titleId}
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose();
           }}
         >
           <motion.div
+            ref={panelRef}
+            tabIndex={-1}
             initial={{ x: 36, opacity: 0.7 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 36, opacity: 0 }}
@@ -62,7 +70,7 @@ export function DetailDrawer({
                     {kicker}
                   </div>
                 )}
-                <h2 className="mt-1 text-lg font-semibold tracking-tight text-k-ink truncate">
+                <h2 id={titleId} className="mt-1 text-lg font-semibold tracking-tight text-k-ink truncate">
                   {title}
                 </h2>
                 {subtitle && <div className="mt-1 text-xs text-k-ink-2">{subtitle}</div>}

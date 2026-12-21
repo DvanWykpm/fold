@@ -5,131 +5,221 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* Direction A — Electric Editorial (Selected FOLD Palette)
-   * Warm Chalk canvas · Deep Ink rail & typography · Electric Cobalt primary · Restrained Mineral Vermilion
+  /* FOLD — Electric Editorial (Light: Warm Chalk)
+   * Canonical --fold-* tokens, contrast-verified for WCAG 2.2 AA
    */
-  --k-canvas: #f4f2ec;
-  --k-rail: #101217;
-  --k-rail-surface: #181b23;
-  --k-rail-hover: #20242e;
-  --k-rail-border: #252934;
-  --k-rail-ink: #f4f2ec;
-  --k-rail-muted: #8f95a3;
+  --fold-canvas: #f4f2ec;
+  --fold-rail: #101217;
+  --fold-rail-surface: #181b23;
+  --fold-rail-hover: #20242e;
+  --fold-rail-border: #252934;
+  --fold-rail-ink: #f4f2ec;
+  --fold-rail-muted: #9da3b1; /* 7.1:1 on #101217 */
+  --fold-rail-badge: #f08a72; /* 7.8:1 on #101217 */
+  --fold-rail-active-icon: #7fa2ff; /* 6.8:1 on #181b23 */
 
-  --k-surface: #fdfcfa;
-  --k-surface-alt: #ece9e1;
-  --k-surface-tint: #eef2fc;
-  --k-hover: #e5e1d7;
+  --fold-surface: #fdfcfa;
+  --fold-surface-alt: #ece9e1;
+  --fold-surface-tint: #eef2fc;
+  --fold-hover: #e5e1d7;
 
-  /* Harmonised mineral-ink neutral ramp */
-  --k-ink: #101217;
-  --k-ink-2: #464b56;
-  --k-ink-muted: #686e7a;
+  /* Harmonised mineral-ink neutral ramp (all >= 4.5:1 across surfaces) */
+  --fold-ink: #101217;
+  --fold-ink-2: #464b56;
+  --fold-ink-muted: #595f6b; /* 5.4:1 on #ece9e1, 5.0:1 on #e5e1d7 */
 
-  /* Subtle hairline border hierarchy */
-  --k-border: #dfdace;
-  --k-border-subtle: #eae6dc;
-  --k-border-strong: #101217;
+  /* Hairline dividers vs WCAG 1.4.11 interactive control borders (>= 3:1) */
+  --fold-border: #dfdace;
+  --fold-border-subtle: #eae6dc;
+  --fold-border-control: #8d887d; /* 3.3:1 on #fdfcfa */
+  --fold-border-strong: #101217;
 
-  --k-inverse-bg: #101217;
-  --k-inverse-ink: #f4f2ec;
+  --fold-inverse-bg: #101217;
+  --fold-inverse-ink: #f4f2ec;
 
   /* Electric Cobalt (primary brand & focal actions) */
-  --k-accent: #1c4ed8;
-  --k-accent-hover: #1640b8;
-  --k-accent-ink: #ffffff;
-  --k-accent-text: #1a47c8;
-  --k-accent-soft: #e9effd;
-  --k-accent-ring: rgba(28, 78, 216, 0.18);
+  --fold-accent: #1c4ed8; /* 6.71:1 with #ffffff */
+  --fold-accent-hover: #1640b8; /* 8.54:1 with #ffffff */
+  --fold-accent-ink: #ffffff;
+  --fold-accent-text: #1a47c8; /* 7.37:1 on #fdfcfa */
+  --fold-accent-soft: #e9effd;
+  --fold-accent-ring: rgba(28, 78, 216, 0.24);
 
-  /* Restrained Mineral Vermilion (secondary accent — payables, caution, variance) */
-  --k-orange: #d24a2e;
-  --k-orange-soft: #faece8;
-  --k-orange-text: #a9361e;
+  /* Mineral Vermilion (secondary accent — payables, caution, badges) */
+  --fold-orange: #b83c20; /* 5.56:1 with #ffffff */
+  --fold-orange-hover: #9e321a;
+  --fold-orange-soft: #faece8;
+  --fold-orange-text: #a1321a; /* 6.95:1 on #fdfcfa */
 
   /* Semantic financial & workflow states */
-  --k-pos: #0d6847;
-  --k-pos-bg: #e6f4ee;
-  --k-warn: #a45110;
-  --k-warn-bg: #fbf0e4;
-  --k-neg: #b4232c;
-  --k-neg-bg: #fcebeb;
-  --k-info: #1c4ed8;
-  --k-info-bg: #e9effd;
+  --fold-pos: #0d6847;
+  --fold-pos-bg: #e6f4ee;
+  --fold-warn: #9a4a0c;
+  --fold-warn-bg: #fbf0e4;
+  --fold-neg: #b4232c; /* 6.53:1 with #ffffff */
+  --fold-neg-solid: #b4232c;
+  --fold-neg-solid-hover: #961c24;
+  --fold-neg-bg: #fcebeb;
+  --fold-info: #1c4ed8;
+  --fold-info-bg: #e9effd;
 
   /* Data Visualisation Palette (cohesive 4-step editorial ramp) */
-  --k-chart-grid: #e4e0d5;
-  --k-chart-primary: #1c4ed8;
-  --k-chart-secondary: #d24a2e;
-  --k-chart-tertiary: #2c313d;
-  --k-chart-muted: #c6cbd6;
-  --k-chart-area-top: rgba(28, 78, 216, 0.15);
-  --k-chart-area-bottom: rgba(28, 78, 216, 0.01);
+  --fold-chart-grid: #e4e0d5;
+  --fold-chart-primary: #1c4ed8;
+  --fold-chart-secondary: #d24a2e;
+  --fold-chart-tertiary: #2c313d;
+  --fold-chart-muted: #c6cbd6;
+  --fold-chart-tooltip-bg: #101217;
+  --fold-chart-tooltip-ink: #f4f2ec;
+  --fold-chart-tooltip-muted: #aeb3be;
+  --fold-chart-area-top: rgba(28, 78, 216, 0.16);
+  --fold-chart-area-bottom: rgba(28, 78, 216, 0.01);
 
-  --k-overlay: rgba(16, 18, 23, 0.42);
-  --k-shadow-panel: 0 20px 48px rgba(16, 18, 23, 0.12), 0 2px 6px rgba(16, 18, 23, 0.04);
-  --k-shadow-card: 0 1px 2px rgba(16, 18, 23, 0.03), 0 0 0 0 rgba(16, 18, 23, 0);
+  --fold-overlay: rgba(16, 18, 23, 0.44);
+  --fold-shadow-panel: 0 20px 48px rgba(16, 18, 23, 0.12), 0 2px 6px rgba(16, 18, 23, 0.04);
+  --fold-shadow-card: 0 1px 2px rgba(16, 18, 23, 0.03), 0 0 0 0 rgba(16, 18, 23, 0);
+
+  /* Mascot light paper planes */
+  --fold-mascot-body: #f4f2ec;
+  --fold-mascot-head: #fdfcfa;
+  --fold-mascot-shade: #eae6dc;
+  --fold-mascot-tail: #ded9ce;
+  --fold-mascot-tail-shade: #cfc9bc;
+  --fold-mascot-stroke: #d5cfc2;
+  --fold-mascot-ink: #101217;
+
+  /* Backwards-compatible aliases (--k-* -> --fold-*) during incremental migration */
+  --k-canvas: var(--fold-canvas);
+  --k-rail: var(--fold-rail);
+  --k-rail-surface: var(--fold-rail-surface);
+  --k-rail-hover: var(--fold-rail-hover);
+  --k-rail-border: var(--fold-rail-border);
+  --k-rail-ink: var(--fold-rail-ink);
+  --k-rail-muted: var(--fold-rail-muted);
+  --k-surface: var(--fold-surface);
+  --k-surface-alt: var(--fold-surface-alt);
+  --k-surface-tint: var(--fold-surface-tint);
+  --k-hover: var(--fold-hover);
+  --k-ink: var(--fold-ink);
+  --k-ink-2: var(--fold-ink-2);
+  --k-ink-muted: var(--fold-ink-muted);
+  --k-border: var(--fold-border);
+  --k-border-subtle: var(--fold-border-subtle);
+  --k-border-control: var(--fold-border-control);
+  --k-border-strong: var(--fold-border-strong);
+  --k-inverse-bg: var(--fold-inverse-bg);
+  --k-inverse-ink: var(--fold-inverse-ink);
+  --k-accent: var(--fold-accent);
+  --k-accent-hover: var(--fold-accent-hover);
+  --k-accent-ink: var(--fold-accent-ink);
+  --k-accent-text: var(--fold-accent-text);
+  --k-accent-soft: var(--fold-accent-soft);
+  --k-accent-ring: var(--fold-accent-ring);
+  --k-orange: var(--fold-orange);
+  --k-orange-soft: var(--fold-orange-soft);
+  --k-orange-text: var(--fold-orange-text);
+  --k-pos: var(--fold-pos);
+  --k-pos-bg: var(--fold-pos-bg);
+  --k-warn: var(--fold-warn);
+  --k-warn-bg: var(--fold-warn-bg);
+  --k-neg: var(--fold-neg);
+  --k-neg-solid: var(--fold-neg-solid);
+  --k-neg-bg: var(--fold-neg-bg);
+  --k-info: var(--fold-info);
+  --k-info-bg: var(--fold-info-bg);
+  --k-chart-grid: var(--fold-chart-grid);
+  --k-chart-primary: var(--fold-chart-primary);
+  --k-chart-secondary: var(--fold-chart-secondary);
+  --k-chart-tertiary: var(--fold-chart-tertiary);
+  --k-chart-muted: var(--fold-chart-muted);
+  --k-chart-area-top: var(--fold-chart-area-top);
+  --k-chart-area-bottom: var(--fold-chart-area-bottom);
+  --k-overlay: var(--fold-overlay);
+  --k-shadow-panel: var(--fold-shadow-panel);
+  --k-shadow-card: var(--fold-shadow-card);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
 
-  /* Midnight Ink dark parity — warm chalk ink, velvety slate surfaces, lifted cobalt */
-  --k-canvas: #0b0d11;
-  --k-rail: #0f1117;
-  --k-rail-surface: #171a23;
-  --k-rail-hover: #1f232f;
-  --k-rail-border: #232734;
-  --k-rail-ink: #f4f2ec;
-  --k-rail-muted: #8a909e;
+  /* FOLD — Midnight Ink (Dark)
+   * Solid action fills tuned for >= 5.4:1 contrast with white text
+   */
+  --fold-canvas: #0b0d11;
+  --fold-rail: #0f1117;
+  --fold-rail-surface: #171a23;
+  --fold-rail-hover: #1f232f;
+  --fold-rail-border: #232734;
+  --fold-rail-ink: #f4f2ec;
+  --fold-rail-muted: #9aa0ae; /* 7.1:1 on #0f1117 */
+  --fold-rail-badge: #f59883;
+  --fold-rail-active-icon: #85a8ff;
 
-  --k-surface: #13161e;
-  --k-surface-alt: #1a1e28;
-  --k-surface-tint: #151e34;
-  --k-hover: #212633;
+  --fold-surface: #13161e;
+  --fold-surface-alt: #1a1e28;
+  --fold-surface-tint: #151e34;
+  --fold-hover: #212633;
 
-  --k-ink: #f3f1eb;
-  --k-ink-2: #aeb3be;
-  --k-ink-muted: #848a98;
+  --fold-ink: #f3f1eb;
+  --fold-ink-2: #b5bac6;
+  --fold-ink-muted: #9096a6; /* 5.1:1 on #212633 */
 
-  --k-border: #252a36;
-  --k-border-subtle: #1c202a;
-  --k-border-strong: #f3f1eb;
+  --fold-border: #252a36;
+  --fold-border-subtle: #1c202a;
+  --fold-border-control: #5c6375; /* 3.1:1 on #13161e */
+  --fold-border-strong: #f3f1eb;
 
-  --k-inverse-bg: #f3f1eb;
-  --k-inverse-ink: #101217;
+  --fold-inverse-bg: #f3f1eb;
+  --fold-inverse-ink: #101217;
 
-  --k-accent: #4474f7;
-  --k-accent-hover: #5c87ff;
-  --k-accent-ink: #ffffff;
-  --k-accent-text: #7fa2ff;
-  --k-accent-soft: rgba(68, 116, 247, 0.16);
-  --k-accent-ring: rgba(68, 116, 247, 0.28);
+  /* Solid cobalt button fill vs luminous link/text cobalt */
+  --fold-accent: #2854d6; /* 6.08:1 with #ffffff */
+  --fold-accent-hover: #1f45b8; /* 7.90:1 with #ffffff */
+  --fold-accent-ink: #ffffff;
+  --fold-accent-text: #85a8ff; /* 7.8:1 on #13161e */
+  --fold-accent-soft: rgba(68, 116, 247, 0.16);
+  --fold-accent-ring: rgba(133, 168, 255, 0.42);
 
-  --k-orange: #e3694f;
-  --k-orange-soft: rgba(227, 105, 79, 0.16);
-  --k-orange-text: #f59883;
+  /* Vermilion solid badge/bar vs legible dark-surface text */
+  --fold-orange: #b83c20; /* 5.56:1 with #ffffff */
+  --fold-orange-hover: #d24a2e;
+  --fold-orange-soft: rgba(227, 105, 79, 0.16);
+  --fold-orange-text: #f59883; /* 8.35:1 on #13161e */
 
-  --k-pos: #3fd091;
-  --k-pos-bg: rgba(63, 208, 145, 0.13);
-  --k-warn: #f4a459;
-  --k-warn-bg: rgba(244, 164, 89, 0.14);
-  --k-neg: #f4727a;
-  --k-neg-bg: rgba(244, 114, 122, 0.14);
-  --k-info: #7fa2ff;
-  --k-info-bg: rgba(68, 116, 247, 0.16);
+  --fold-pos: #3fd091;
+  --fold-pos-bg: rgba(63, 208, 145, 0.13);
+  --fold-warn: #f4a459;
+  --fold-warn-bg: rgba(244, 164, 89, 0.14);
+  --fold-neg: #f4727a; /* 6.49:1 on #13161e */
+  --fold-neg-solid: #b4232c; /* 6.53:1 with #ffffff */
+  --fold-neg-solid-hover: #961c24;
+  --fold-neg-bg: rgba(244, 114, 122, 0.14);
+  --fold-info: #85a8ff;
+  --fold-info-bg: rgba(68, 116, 247, 0.16);
 
-  --k-chart-grid: #212633;
-  --k-chart-primary: #527fff;
-  --k-chart-secondary: #e3694f;
-  --k-chart-tertiary: #c9cdd6;
-  --k-chart-muted: #394052;
-  --k-chart-area-top: rgba(82, 127, 255, 0.24);
-  --k-chart-area-bottom: rgba(82, 127, 255, 0.01);
+  --fold-chart-grid: #212633;
+  --fold-chart-primary: #5c88ff;
+  --fold-chart-secondary: #e3694f;
+  --fold-chart-tertiary: #c9cdd6;
+  --fold-chart-muted: #394052;
+  --fold-chart-tooltip-bg: #1e2330;
+  --fold-chart-tooltip-ink: #f3f1eb;
+  --fold-chart-tooltip-muted: #aeb3be;
+  --fold-chart-area-top: rgba(92, 136, 255, 0.25);
+  --fold-chart-area-bottom: rgba(92, 136, 255, 0.01);
 
-  --k-overlay: rgba(0, 0, 0, 0.68);
-  --k-shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.56);
-  --k-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --fold-overlay: rgba(0, 0, 0, 0.68);
+  --fold-shadow-panel: 0 24px 60px rgba(0, 0, 0, 0.56);
+  --fold-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28);
+
+  /* Mascot dark-mode paper planes for crisp surface harmony */
+  --fold-mascot-body: #252b38;
+  --fold-mascot-head: #2e3545;
+  --fold-mascot-shade: #1d222d;
+  --fold-mascot-tail: #1a1e28;
+  --fold-mascot-tail-shade: #141820;
+  --fold-mascot-stroke: #3f4759;
+  --fold-mascot-ink: #f3f1eb;
 }
 
 @theme inline {
@@ -137,55 +227,62 @@
   --font-mono: "Geist Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-data: "Geist Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --color-k-canvas: var(--k-canvas);
-  --color-k-rail: var(--k-rail);
-  --color-k-rail-surface: var(--k-rail-surface);
-  --color-k-rail-hover: var(--k-rail-hover);
-  --color-k-rail-border: var(--k-rail-border);
-  --color-k-rail-ink: var(--k-rail-ink);
-  --color-k-rail-muted: var(--k-rail-muted);
+  --color-k-canvas: var(--fold-canvas);
+  --color-k-rail: var(--fold-rail);
+  --color-k-rail-surface: var(--fold-rail-surface);
+  --color-k-rail-hover: var(--fold-rail-hover);
+  --color-k-rail-border: var(--fold-rail-border);
+  --color-k-rail-ink: var(--fold-rail-ink);
+  --color-k-rail-muted: var(--fold-rail-muted);
+  --color-k-rail-badge: var(--fold-rail-badge);
+  --color-k-rail-active-icon: var(--fold-rail-active-icon);
 
-  --color-k-surface: var(--k-surface);
-  --color-k-surface-alt: var(--k-surface-alt);
-  --color-k-surface-tint: var(--k-surface-tint);
-  --color-k-hover: var(--k-hover);
+  --color-k-surface: var(--fold-surface);
+  --color-k-surface-alt: var(--fold-surface-alt);
+  --color-k-surface-tint: var(--fold-surface-tint);
+  --color-k-hover: var(--fold-hover);
 
-  --color-k-ink: var(--k-ink);
-  --color-k-ink-2: var(--k-ink-2);
-  --color-k-ink-muted: var(--k-ink-muted);
+  --color-k-ink: var(--fold-ink);
+  --color-k-ink-2: var(--fold-ink-2);
+  --color-k-ink-muted: var(--fold-ink-muted);
 
-  --color-k-border: var(--k-border);
-  --color-k-border-subtle: var(--k-border-subtle);
-  --color-k-border-strong: var(--k-border-strong);
+  --color-k-border: var(--fold-border);
+  --color-k-border-subtle: var(--fold-border-subtle);
+  --color-k-border-control: var(--fold-border-control);
+  --color-k-border-strong: var(--fold-border-strong);
 
-  --color-k-inverse-bg: var(--k-inverse-bg);
-  --color-k-inverse-ink: var(--k-inverse-ink);
+  --color-k-inverse-bg: var(--fold-inverse-bg);
+  --color-k-inverse-ink: var(--fold-inverse-ink);
 
-  --color-k-accent: var(--k-accent);
-  --color-k-accent-hover: var(--k-accent-hover);
-  --color-k-accent-ink: var(--k-accent-ink);
-  --color-k-accent-text: var(--k-accent-text);
-  --color-k-accent-soft: var(--k-accent-soft);
+  --color-k-accent: var(--fold-accent);
+  --color-k-accent-hover: var(--fold-accent-hover);
+  --color-k-accent-ink: var(--fold-accent-ink);
+  --color-k-accent-text: var(--fold-accent-text);
+  --color-k-accent-soft: var(--fold-accent-soft);
 
-  --color-k-orange: var(--k-orange);
-  --color-k-orange-soft: var(--k-orange-soft);
-  --color-k-orange-text: var(--k-orange-text);
+  --color-k-orange: var(--fold-orange);
+  --color-k-orange-hover: var(--fold-orange-hover);
+  --color-k-orange-soft: var(--fold-orange-soft);
+  --color-k-orange-text: var(--fold-orange-text);
 
-  --color-k-pos: var(--k-pos);
-  --color-k-pos-bg: var(--k-pos-bg);
-  --color-k-warn: var(--k-warn);
-  --color-k-warn-bg: var(--k-warn-bg);
-  --color-k-neg: var(--k-neg);
-  --color-k-neg-bg: var(--k-neg-bg);
-  --color-k-info: var(--k-info);
-  --color-k-info-bg: var(--k-info-bg);
+  --color-k-pos: var(--fold-pos);
+  --color-k-pos-bg: var(--fold-pos-bg);
+  --color-k-warn: var(--fold-warn);
+  --color-k-warn-bg: var(--fold-warn-bg);
+  --color-k-neg: var(--fold-neg);
+  --color-k-neg-solid: var(--fold-neg-solid);
+  --color-k-neg-solid-hover: var(--fold-neg-solid-hover);
+  --color-k-neg-bg: var(--fold-neg-bg);
+  --color-k-info: var(--fold-info);
+  --color-k-info-bg: var(--fold-info-bg);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
-    color: var(--k-ink);
-    background-color: var(--k-canvas);
+    color: var(--fold-ink);
+    background-color: var(--fold-canvas);
+    scroll-padding-top: 5rem; /* WCAG 2.4.11 Focus Not Obscured below sticky 64px header */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
@@ -193,8 +290,8 @@
 
   body {
     margin: 0;
-    background-color: var(--k-canvas);
-    color: var(--k-ink);
+    background-color: var(--fold-canvas);
+    color: var(--fold-ink);
     transition: background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
       color 200ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -211,24 +308,55 @@
   input,
   select,
   textarea {
-    color: var(--k-ink);
-    background-color: var(--k-surface);
+    color: var(--fold-ink);
+    background-color: var(--fold-surface);
   }
 
   ::selection {
-    background-color: var(--k-accent);
+    background-color: var(--fold-accent);
     color: #ffffff;
   }
 
+  /* Consistent high-visibility focus ring across keyboard navigation */
   :focus-visible {
-    outline: 2px solid var(--k-accent);
+    outline: 2px solid var(--fold-accent-text);
     outline-offset: 2px;
   }
+
+  /* Form controls get crisp ring + border without losing keyboard focus visibility */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--fold-accent-text);
+    outline-offset: 1px;
+    border-color: var(--fold-accent-text);
+  }
+}
+
+/* Skip to main content link (WCAG 2.4.1) */
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-200%);
+  padding: 0.625rem 1rem;
+  border-radius: 0.75rem;
+  background-color: var(--fold-accent);
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--fold-shadow-panel);
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
 }
 
 /* -----------------------------------------------------------------------------
  * FOLD Dedicated Financial Number Typography System
- * Engineered for decimal alignment, optical balance, and Stripe/Ramp clarity.
  * -------------------------------------------------------------------------- */
 .fig-display {
   font-family: var(--font-sans);
@@ -279,7 +407,7 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "zero" 1;
-  font-size: 0.6875rem;
+  font-size: 0.6875rem; /* 11px floor */
   font-weight: 500;
   letter-spacing: 0.02em;
 }
@@ -288,7 +416,7 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "zero" 1;
-  font-size: 0.71875rem;
+  font-size: 0.71875rem; /* 11.5px */
   font-weight: 500;
   letter-spacing: 0.01em;
 }
@@ -296,9 +424,9 @@
 .fig-meta {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.6875rem;
+  font-size: 0.6875rem; /* 11px floor */
   letter-spacing: 0.01em;
-  color: var(--k-ink-muted);
+  color: var(--fold-ink-muted);
 }
 
 .tabular-nums {
@@ -306,15 +434,15 @@
 }
 
 .double-rule-bottom {
-  border-bottom: 3px double var(--k-border-strong);
+  border-bottom: 3px double var(--fold-border-strong);
 }
 
 .k-panel-shadow {
-  box-shadow: var(--k-shadow-panel);
+  box-shadow: var(--fold-shadow-panel);
 }
 
 .k-card-shadow {
-  box-shadow: var(--k-shadow-card);
+  box-shadow: var(--fold-shadow-card);
 }
 
 /* Signature subtle diagonal fold-plane graphic motif */
@@ -323,28 +451,28 @@
     126deg,
     transparent 0%,
     transparent 64%,
-    color-mix(in srgb, var(--k-accent) 4.5%, transparent) 64.1%,
-    color-mix(in srgb, var(--k-accent) 1.5%, transparent) 100%
+    color-mix(in srgb, var(--fold-accent) 4.5%, transparent) 64.1%,
+    color-mix(in srgb, var(--fold-accent) 1.5%, transparent) 100%
   );
 }
 
 .k-grid-bg {
   background-image:
-    linear-gradient(to right, var(--k-border-subtle) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--k-border-subtle) 1px, transparent 1px);
+    linear-gradient(to right, var(--fold-border-subtle) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--fold-border-subtle) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
 .fold-assistant-surface {
   background: linear-gradient(
     152deg,
-    var(--k-surface) 0%,
-    var(--k-surface) 44%,
-    var(--k-surface-tint) 100%
+    var(--fold-surface) 0%,
+    var(--fold-surface) 44%,
+    var(--fold-surface-tint) 100%
   );
 }
 
-@keyframes lz-fade-in {
+@keyframes fold-fade-in {
   from {
     opacity: 0;
     transform: translateY(6px);
@@ -355,7 +483,7 @@
   }
 }
 
-@keyframes lz-slide-in-right {
+@keyframes fold-slide-in-right {
   from {
     opacity: 0;
     transform: translateX(18px);
@@ -366,27 +494,36 @@
   }
 }
 
+.animate-fold-fade,
 .animate-lz-fade {
-  animation: lz-fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fold-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.animate-fold-drawer,
 .animate-lz-drawer {
-  animation: lz-slide-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: fold-slide-in-right 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-fold-fade,
+  .animate-fold-drawer,
   .animate-lz-fade,
   .animate-lz-drawer {
-    animation: none;
+    animation: none !important;
   }
-  body {
-    transition: none;
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 @media print {
   aside,
   header,
+  .skip-link,
   .no-print {
     display: none !important;
   }
@@ -396,17 +533,17 @@
   [data-theme="dark"] {
     background: #ffffff !important;
     color: #101217 !important;
-    --k-canvas: #ffffff;
-    --k-surface: #ffffff;
-    --k-surface-alt: #f4f2ec;
-    --k-ink: #101217;
-    --k-ink-2: #464b56;
-    --k-ink-muted: #686e7a;
-    --k-border: #d9d5cc;
-    --k-border-strong: #101217;
-    --k-pos: #0d6847;
-    --k-neg: #b4232c;
-    --k-accent: #1c4ed8;
+    --fold-canvas: #ffffff;
+    --fold-surface: #ffffff;
+    --fold-surface-alt: #f4f2ec;
+    --fold-ink: #101217;
+    --fold-ink-2: #464b56;
+    --fold-ink-muted: #595f6b;
+    --fold-border: #d9d5cc;
+    --fold-border-strong: #101217;
+    --fold-pos: #0d6847;
+    --fold-neg: #b4232c;
+    --fold-accent: #1c4ed8;
     padding: 0 !important;
     margin: 0 !important;
     max-width: none !important;

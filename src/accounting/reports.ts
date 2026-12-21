@@ -387,19 +387,39 @@ export function computeTaxSummary(
     buckets.set(tc.id, { output: 0, input: 0 });
   }
 
+  const journalById = new Map(state.journals.map((j) => [j.id, j]));
+  const resolveEffectiveSourceType = (journalId: string) => {
+    const visited = new Set<string>();
+    let current = journalById.get(journalId);
+    while (current && current.sourceType === 'REVERSAL' && current.reversesJournalId && !visited.has(current.id)) {
+      visited.add(current.id);
+      current = journalById.get(current.reversesJournalId);
+    }
+    return current?.sourceType;
+  };
+
   for (const journal of state.journals) {
     if (journal.organisationId !== organisationId) continue;
     if (journal.status === 'DRAFT') continue;
     if (fromDate && journal.date < fromDate) continue;
     if (toDate && journal.date > toDate) continue;
 
+    const effectiveSource = resolveEffectiveSourceType(journal.id);
+
     for (const entry of journal.entries) {
       if (!controlCodes.has(entry.accountCode)) continue;
       if (!entry.taxCodeId) continue;
       const bucket = buckets.get(entry.taxCodeId);
       if (!bucket) continue;
-      bucket.output += entry.creditCents;
-      bucket.input += entry.debitCents;
+
+      if (effectiveSource === 'INVOICE' || effectiveSource === 'CREDIT_NOTE' || effectiveSource === 'BANK_RECEIPT') {
+        bucket.output += entry.creditCents - entry.debitCents;
+      } else if (effectiveSource === 'BILL' || effectiveSource === 'EXPENSE' || effectiveSource === 'BANK_EXPENSE') {
+        bucket.input += entry.debitCents - entry.creditCents;
+      } else {
+        bucket.output += entry.creditCents;
+        bucket.input += entry.debitCents;
+      }
     }
   }
 
@@ -458,8 +478,12 @@ export function computeDashboardMetrics(
   const orgInvoices = state.invoices.filter((i) => i.organisationId === organisationId);
   const orgBills = state.bills.filter((b) => b.organisationId === organisationId);
 
+  const cashCents = agg
+    .filter((r) => r.account.cashFlowCategory === 'CASH')
+    .reduce((sum, r) => sum + r.signedBalanceCents, 0);
+
   return {
-    cashCents: byCode.get('1000') ?? 0,
+    cashCents,
     accountsReceivableCents: byCode.get('1200') ?? 0,
     accountsPayableCents: byCode.get('2000') ?? 0,
     vatControlCents: byCode.get('2200') ?? 0,
@@ -485,11 +509,15 @@ export function computeDashboardMetrics(
 }
 
 /* CSV Serialization Helpers */
-function escapeCsv(value: string): string {
-  if (/[",\n\r]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+export function escapeCsvCell(value: string | number): string {
+  const s = String(value);
+  const isFormula =
+    /^[=+@\t\r]/.test(s) || (s.startsWith('-') && !/^-\d+(?:\.\d+)?$/.test(s));
+  const safe = isFormula ? `'${s}` : s;
+  if (/[",\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return value;
+  return safe;
 }
 
 export function trialBalanceToCsv(report: TrialBalanceReport): string {
@@ -498,7 +526,7 @@ export function trialBalanceToCsv(report: TrialBalanceReport): string {
     lines.push(
       [
         r.account.code,
-        escapeCsv(r.account.name),
+        escapeCsvCell(r.account.name),
         r.account.type,
         (r.debitTurnoverCents / 100).toFixed(2),
         (r.creditTurnoverCents / 100).toFixed(2),
@@ -533,7 +561,7 @@ export function journalsToCsv(state: PlatformState, organisationId: string): str
           j.status,
           j.sourceType,
           e.accountCode,
-          escapeCsv(e.description),
+          escapeCsvCell(e.description),
           (e.debitCents / 100).toFixed(2),
           (e.creditCents / 100).toFixed(2),
         ].join(','),

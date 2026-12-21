@@ -234,8 +234,15 @@ export function ReportsView({
                 {trialBalance.rows.map((row) => (
                   <tr
                     key={row.account.code}
+                    tabIndex={0}
                     onClick={() => onDrillAccount(row.account.code)}
-                    className="border-b border-k-border-subtle hover:bg-k-surface-alt cursor-pointer transition-colors"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        onDrillAccount(row.account.code);
+                      }
+                    }}
+                    className="border-b border-k-border-subtle hover:bg-k-surface-alt focus-visible:bg-k-surface-alt cursor-pointer transition-colors"
                   >
                     <td className="py-3 pr-4 fig-code font-medium text-k-ink">
                       {row.account.code}

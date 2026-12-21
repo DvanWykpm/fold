@@ -66,10 +66,11 @@ export function parseZarToCents(input: string): Cents | null {
   const fracTwo = fracRaw.slice(0, 2).padEnd(2, '0');
   const thirdDigit = fracRaw.length > 2 ? Number(fracRaw[2]) : 0;
 
-  let cents = Number(wholePart) * 100 + Number(fracTwo);
-  if (thirdDigit >= 5) cents += 1;
+  let centsBig = BigInt(wholePart) * 100n + BigInt(fracTwo);
+  if (thirdDigit >= 5) centsBig += 1n;
 
-  if (!Number.isSafeInteger(cents)) return null;
+  if (centsBig > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  const cents = Number(centsBig);
   return cents === 0 ? 0 : sign * cents;
 }
 
@@ -87,10 +88,12 @@ export function multiplyQuantityCents(quantity: number, unitPriceCents: Cents): 
     throw new DomainError('INVALID_QUANTITY', 'Scientific notation is not supported for quantities.');
   }
   const [whole, frac = ''] = qStr.split('.');
-  const scale = Math.pow(10, Math.min(frac.length, 4));
-  const scaledQty = BigInt(whole) * BigInt(scale) + BigInt(frac.slice(0, 4).padEnd(Math.min(frac.length, 4), '0'));
+  if (frac.length > 4) {
+    throw new DomainError('INVALID_QUANTITY', 'Quantity supports at most 4 decimal places.');
+  }
+  const scaleBig = 10n ** BigInt(frac.length);
+  const scaledQty = BigInt(whole) * scaleBig + (frac.length > 0 ? BigInt(frac) : 0n);
   const prod = scaledQty * BigInt(unitPriceCents);
-  const scaleBig = BigInt(scale);
   const half = scaleBig / 2n;
   const rounded = prod >= 0n ? (prod + half) / scaleBig : (prod - half) / scaleBig;
   const result = Number(rounded);

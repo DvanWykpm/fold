@@ -177,9 +177,9 @@ export function BrandKitView({
           <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#101217] border-t border-[#DFDACE] pt-4">
             <FoldMark size={20} variant="cobalt" animated replayKey={replayKey} />
             <span>Clarity.</span>
-            <span className="text-[#8F95A3]" aria-hidden="true">·</span>
+            <span className="text-[#595F6B]" aria-hidden="true">·</span>
             <span>Control.</span>
-            <span className="text-[#8F95A3]" aria-hidden="true">·</span>
+            <span className="text-[#595F6B]" aria-hidden="true">·</span>
             <span>Growth.</span>
           </div>
         </div>
@@ -266,11 +266,17 @@ export function BrandKitView({
               Three art-directed FOLD palettes evaluated side-by-side. Electric Editorial is applied live across the workspace.
             </p>
           </div>
-          <div className="inline-flex rounded-xl bg-k-surface-alt p-1 border border-k-border">
+          <div
+            role="tablist"
+            aria-label="Colour identity directions"
+            className="inline-flex rounded-xl bg-k-surface-alt p-1 border border-k-border"
+          >
             {(Object.keys(COLOUR_DIRECTIONS) as ColourDirectionId[]).map((id) => (
               <button
                 key={id}
                 type="button"
+                role="tab"
+                aria-selected={direction === id}
                 onClick={() => setDirection(id)}
                 className={`relative rounded-lg px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
                   direction === id ? 'text-k-ink' : 'text-k-ink-2 hover:text-k-ink'
@@ -405,7 +411,7 @@ export function BrandKitView({
               >
                 <FoldMascot pose={item.pose} size={68} />
                 <div className="text-xs font-semibold text-k-ink">{item.title}</div>
-                <div className="text-[10.5px] text-k-ink-muted leading-snug">{item.usage}</div>
+                <div className="text-[11px] text-k-ink-muted leading-snug">{item.usage}</div>
               </div>
             ))}
           </div>
